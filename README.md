@@ -187,7 +187,7 @@ This is what you'll run per client.
 
 Put client documents into a local folder (e.g. `docs/`):
 
-```
+```text
 docs/
   client-hr-policy.pdf
 ```
@@ -199,12 +199,14 @@ npm run index-doc -- --path=docs/client-hr-policy.pdf --title="Client HR Policy"
 ```
 
 The script will:
+
 - Parse PDF → text
 - Chunk text
 - Create embeddings
 - Insert into `documents` and `document_chunks` tables
 
 **Usage:**
+
 ```bash
 npm run index-doc -- --path=<path-to-pdf> --title="Document Title" [--slug=optional-slug]
 ```
@@ -239,6 +241,7 @@ npm run index-doc -- --path=<path-to-pdf> --title="Document Title" [--slug=optio
   - Message input box
 
 **Optional:**
+
 - Show a short `welcomeMessage` before first user message
 - Footer text like "Answers based on your uploaded document(s)."
 
@@ -346,18 +349,18 @@ Things to read / iterate on while using this boilerplate.
 
 ## 🧠 Using Cursor AI Effectively (Personal Notes)
 
-### Use Cursor to:
+### Use Cursor to
 
 - Implement functions from clear comments/JSDoc
 - Refactor duplicated UI into reusable components
 - Generate boilerplate (README sections, types, simple utilities)
 
-### Avoid:
+### Avoid
 
 - Letting it change many files at once without review
 - Blindly trusting queries that touch security (env vars, keys)
 
-### Good prompt examples:
+### Good prompt examples
 
 - "Implement `scripts/index-doc.ts` according to this step-by-step description."
 - "Refactor `page.tsx` into a `ChatWindow` component under `components/ChatUI`."
