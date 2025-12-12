@@ -68,9 +68,21 @@ async function indexDocument() {
     process.exit(1);
   }
 
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    console.error('❌ Error: Supabase environment variables are not set');
-    console.error('Required: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY');
+  // Check for Supabase URL
+  if (!process.env.SUPABASE_URL) {
+    console.error('❌ Error: SUPABASE_URL environment variable is not set');
+    console.error('Find it in: Supabase Dashboard > Settings > API > Project URL');
+    process.exit(1);
+  }
+
+  // Check for secret key (supports both new and legacy names)
+  const hasSecretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!hasSecretKey) {
+    console.error('❌ Error: Supabase secret key is not set');
+    console.error('Required: SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY)');
+    console.error('Find it in: Supabase Dashboard > Settings > API > "Publishable and secret API keys" > Secret key');
+    console.error('');
+    console.error('Note: Supabase now uses "publishable" and "secret" keys instead of legacy "anon" and "service_role" keys.');
     process.exit(1);
   }
 
