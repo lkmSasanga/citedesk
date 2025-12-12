@@ -371,10 +371,10 @@ Things to read / iterate on while using this boilerplate.
 ## ✅ Roadmap (v1 → v2)
 
 - [x] Implement full indexing pipeline (`index-doc` script)
-- [ ] Implement RAG query helper & chat API
-- [ ] Build minimal chat UI with streaming
-- [ ] Add `APP_CONFIG` branding & logo support
-- [ ] Add simple password auth flag
+- [x] Implement RAG query helper & chat API
+- [x] Build minimal chat UI with streaming
+- [x] Add `APP_CONFIG` branding & logo support
+- [x] Add simple password auth flag
 - [ ] Polish mobile layout & basic styles
 - [ ] Add a small `chat_logs` table and log each question (optional)
 - [ ] Write a clean client-facing README template to ship with Premium

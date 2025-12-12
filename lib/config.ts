@@ -1,0 +1,67 @@
+/**
+ * Application configuration for branding and feature flags.
+ * 
+ * This is the single source of truth for client-specific customization.
+ * For each new client, update these values and optionally replace the logo file.
+ */
+
+export const APP_CONFIG = {
+  /**
+   * Application name displayed in the UI
+   */
+  appName: process.env.NEXT_PUBLIC_APP_NAME ?? 'Docs AI Chat',
+
+  /**
+   * Primary brand color (used for buttons, links, accents)
+   * Can be a hex color or Tailwind color class
+   */
+  primaryColor: '#2563eb', // Blue-600
+
+  /**
+   * URL path to the logo image (relative to public folder)
+   */
+  logoUrl: '/logo-default.svg',
+
+  /**
+   * Welcome message shown before the first user message
+   */
+  welcomeMessage: 'Hi! Ask me anything about this document.',
+
+  /**
+   * Whether password authentication is required
+   * Set to true for Premium package clients
+   */
+  authRequired: process.env.AUTH_PASSWORD ? true : false,
+};
+
+/**
+ * Chat model configuration
+ */
+export const CHAT_CONFIG = {
+  /**
+   * OpenAI model to use for chat completions
+   * Options: gpt-4o, gpt-4o-mini, gpt-3.5-turbo
+   */
+  model: process.env.CHAT_MODEL || 'gpt-4o-mini',
+
+  /**
+   * Number of relevant chunks to retrieve for RAG
+   */
+  ragTopK: parseInt(process.env.RAG_TOP_K || '5', 10),
+
+  /**
+   * System prompt template for the AI assistant
+   */
+  systemPrompt: `You are a helpful assistant that answers questions based ONLY on the provided context from the user's documents.
+
+Instructions:
+- Answer questions using ONLY the information provided in the context below
+- If the answer is not in the context, clearly state that you don't have that information
+- Do not make up information or use knowledge outside the provided context
+- Be concise and helpful
+- If asked about something not in the context, politely explain that you can only answer based on the provided documents
+
+Context:
+{context}`,
+};
+

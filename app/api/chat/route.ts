@@ -1,0 +1,100 @@
+import { streamText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { getRelevantChunks } from '@/lib/rag/query';
+import { CHAT_CONFIG } from '@/lib/config';
+
+export const maxDuration = 30; // Vercel timeout limit
+
+/**
+ * POST /api/chat
+ * 
+ * Chat endpoint that uses RAG to answer questions based on indexed documents.
+ * Uses Vercel AI SDK for streaming responses.
+ */
+export async function POST(req: Request) {
+  try {
+    const { messages } = await req.json();
+
+    if (!messages || !Array.isArray(messages) || messages.length === 0) {
+      return new Response(
+        JSON.stringify({ error: 'Messages array is required' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Get the latest user message
+    const latestMessage = messages[messages.length - 1];
+    
+    if (latestMessage.role !== 'user') {
+      return new Response(
+        JSON.stringify({ error: 'Last message must be from user' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const userQuestion = latestMessage.content;
+
+    if (!userQuestion || typeof userQuestion !== 'string') {
+      return new Response(
+        JSON.stringify({ error: 'User message content is required' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Retrieve relevant chunks using RAG
+    let relevantChunks: string[] = [];
+    try {
+      relevantChunks = await getRelevantChunks(userQuestion, CHAT_CONFIG.ragTopK);
+    } catch (error) {
+      console.error('Error retrieving relevant chunks:', error);
+      // Continue with empty context if RAG fails
+      relevantChunks = [];
+    }
+
+    // Build context from chunks
+    const context = relevantChunks.length > 0
+      ? relevantChunks.join('\n\n---\n\n')
+      : 'No relevant context found in the documents.';
+
+    // Build system prompt with context
+    const systemPrompt = CHAT_CONFIG.systemPrompt.replace('{context}', context);
+
+    // Prepare messages for OpenAI
+    // We'll use the system prompt and the conversation history
+    const chatMessages = [
+      {
+        role: 'system' as const,
+        content: systemPrompt,
+      },
+      ...messages.slice(0, -1), // All messages except the last one
+      {
+        role: 'user' as const,
+        content: userQuestion,
+      },
+    ];
+
+    // Stream the response using Vercel AI SDK
+    const result = await streamText({
+      model: openai(CHAT_CONFIG.model),
+      messages: chatMessages,
+      temperature: 0.7,
+      maxTokens: 1000,
+    });
+
+    // Return streaming response
+    return result.toDataStreamResponse();
+  } catch (error) {
+    console.error('Error in chat API:', error);
+    return new Response(
+      JSON.stringify({ 
+        error: 'Internal server error',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      }),
+      { 
+        status: 500, 
+        headers: { 'Content-Type': 'application/json' } 
+      }
+    );
+  }
+}
+

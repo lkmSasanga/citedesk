@@ -10,6 +10,7 @@
     "index-doc": "tsx scripts/index-doc.ts"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^2.0.85",
     "@supabase/supabase-js": "^2.87.1",
     "ai": "^5.0.111",
     "next": "16.0.8",

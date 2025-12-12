@@ -8,7 +8,7 @@ Tracking implementation progress for the PDF Chatbot boilerplate project.
 
 ## ✅ Step 1 Complete: Foundation & Core Infrastructure
 
-**Completed Phases**: 0, 1, 2
+**Completed Phases**: 0, 1, 2, 3, 4, 5, 6
 
 ### What's Been Built:
 - ✅ Environment configuration (.env.example)
@@ -30,9 +30,8 @@ Tracking implementation progress for the PDF Chatbot boilerplate project.
 - `scripts/index-doc.ts` - CLI indexing tool
 
 ### Next Steps:
-- Phase 3: RAG Query Helper
-- Phase 4: Chat API Endpoint
-- Phase 5: Chat UI Components
+- Phase 7: Testing & Polish
+- Phase 8: Documentation Updates
 
 ---
 
@@ -76,47 +75,61 @@ Tracking implementation progress for the PDF Chatbot boilerplate project.
 
 ## Phase 3: RAG Query Helper
 
+### ✅ Completed
+- [x] Implement lib/rag/query.ts
+- [x] Create getRelevantChunks function with RPC fallback
+- [x] Add RPC function to schema.sql for vector similarity search
+- [x] Implement manual similarity calculation fallback
+
 ### ⏳ Pending
-- [ ] Implement lib/rag/query.ts
-- [ ] Create getRelevantChunks function
-- [ ] Test vector similarity search
+- [ ] Test vector similarity search with real data
 
 ---
 
 ## Phase 4: Chat Endpoint
 
+### ✅ Completed
+- [x] Create app/api/chat/route.ts
+- [x] Integrate RAG with Vercel AI SDK
+- [x] Implement streaming response with streamText
+- [x] Add error handling and validation
+- [x] Install @ai-sdk/openai package
+
 ### ⏳ Pending
-- [ ] Create app/api/chat/route.ts
-- [ ] Integrate RAG with Vercel AI SDK
-- [ ] Implement streaming response
+- [ ] Test chat endpoint with real queries
 
 ---
 
 ## Phase 5: Chat UI
 
-### ⏳ Pending
-- [ ] Create components/ChatUI/ChatWindow.tsx
-- [ ] Create components/ChatUI/MessageList.tsx
-- [ ] Create components/ChatUI/MessageInput.tsx
-- [ ] Update app/page.tsx to use ChatWindow
+### ✅ Completed
+- [x] Create components/ChatUI/ChatWindow.tsx
+- [x] Create components/ChatUI/MessageList.tsx
+- [x] Create components/ChatUI/MessageInput.tsx
+- [x] Update app/page.tsx to use ChatWindow
+- [x] Integrate useChat hook from Vercel AI SDK
+- [x] Apply branding from APP_CONFIG
 
 ---
 
 ## Phase 6: Simple Auth
 
-### ⏳ Pending
-- [ ] Implement lib/auth.ts
-- [ ] Create password form component
-- [ ] Add auth guard to page.tsx
+### ✅ Completed
+- [x] Implement lib/auth.ts with cookie-based authentication
+- [x] Create PasswordForm component
+- [x] Create AuthGuard wrapper component
+- [x] Add auth API route (/api/auth)
+- [x] Integrate auth guard into app/page.tsx
 
 ---
 
 ## Phase 7: Configuration System
 
-### ⏳ Pending
-- [ ] Create lib/config.ts
-- [ ] Define APP_CONFIG structure
-- [ ] Apply branding throughout UI
+### ✅ Completed
+- [x] Create lib/config.ts
+- [x] Define APP_CONFIG structure
+- [x] Apply branding throughout UI
+- [x] Create default logo placeholder (SVG)
 
 ---
 
