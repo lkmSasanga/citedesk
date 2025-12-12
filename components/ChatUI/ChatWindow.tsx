@@ -1,15 +1,35 @@
 'use client';
 
-import { useChat } from 'ai/react';
+import { useState } from 'react';
+import { useChat } from '@ai-sdk/react';
+import { DefaultChatTransport } from 'ai';
 import { MessageList } from './MessageList';
 import { MessageInput } from './MessageInput';
 import { APP_CONFIG } from '@/lib/config';
 import Image from 'next/image';
 
 export function ChatWindow() {
-  const { messages, input, handleInputChange, handleSubmit, isLoading, error } = useChat({
-    api: '/api/chat',
+  const [input, setInput] = useState('');
+  const { messages, sendMessage, status, error } = useChat({
+    transport: new DefaultChatTransport({
+      api: '/api/chat',
+    }),
   });
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInput(e.target.value);
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (input.trim() && status !== 'streaming' && status !== 'submitted') {
+      sendMessage({ text: input });
+      setInput('');
+    }
+  };
+
+  const isLoading = status === 'streaming' || status === 'submitted';
+
 
   return (
     <div className="flex flex-col h-screen bg-white dark:bg-gray-900">
@@ -22,6 +42,7 @@ export function ChatWindow() {
             width={32}
             height={32}
             className="rounded"
+            unoptimized={APP_CONFIG.logoUrl.endsWith('.svg')}
           />
         )}
         <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
@@ -32,7 +53,12 @@ export function ChatWindow() {
       {/* Error message */}
       {error && (
         <div className="mx-4 mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-800 dark:text-red-200">
-          <p className="text-sm">Error: {error.message}</p>
+          <p className="text-sm font-medium">Error: {error.message}</p>
+          {error.message.includes('API key') && (
+            <p className="text-xs mt-2 opacity-90">
+              💡 Tip: Check OPENAI_API_SETUP.md for instructions on getting an API key.
+            </p>
+          )}
         </div>
       )}
 

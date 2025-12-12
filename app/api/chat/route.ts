@@ -12,6 +12,20 @@ export const maxDuration = 30; // Vercel timeout limit
  * Uses Vercel AI SDK for streaming responses.
  */
 export async function POST(req: Request) {
+  // Check for OpenAI API key early
+  if (!process.env.OPENAI_API_KEY) {
+    return new Response(
+      JSON.stringify({ 
+        error: 'OpenAI API key is not configured',
+        message: 'Please add OPENAI_API_KEY to your .env.local file. See OPENAI_API_SETUP.md for instructions.'
+      }),
+      { 
+        status: 500, 
+        headers: { 'Content-Type': 'application/json' } 
+      }
+    );
+  }
+
   try {
     const { messages } = await req.json();
 
@@ -78,11 +92,12 @@ export async function POST(req: Request) {
       model: openai(CHAT_CONFIG.model),
       messages: chatMessages,
       temperature: 0.7,
-      maxTokens: 1000,
+      // maxTokens is configured at the model level in newer versions
     });
 
     // Return streaming response
-    return result.toDataStreamResponse();
+    // useChat from @ai-sdk/react works with toTextStreamResponse
+    return result.toTextStreamResponse();
   } catch (error) {
     console.error('Error in chat API:', error);
     return new Response(

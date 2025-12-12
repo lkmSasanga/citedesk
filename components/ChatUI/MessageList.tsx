@@ -1,10 +1,10 @@
 'use client';
 
-import { Message } from 'ai/react';
+import { UIMessage } from '@ai-sdk/react';
 import { APP_CONFIG } from '@/lib/config';
 
 interface MessageListProps {
-  messages: Message[];
+  messages: UIMessage[];
   isLoading: boolean;
 }
 
@@ -21,26 +21,35 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
 
   return (
     <div className="flex-1 overflow-y-auto px-4 py-6 space-y-4">
-      {messages.map((message) => (
-        <div
-          key={message.id}
-          className={`flex ${
-            message.role === 'user' ? 'justify-end' : 'justify-start'
-          }`}
-        >
+      {messages.map((message) => {
+        const isUser = message.role === 'user';
+        const content = typeof message.content === 'string' 
+          ? message.content 
+          : Array.isArray(message.content)
+          ? message.content.map(part => 
+              typeof part === 'string' ? part : (part as any).text || ''
+            ).join('')
+          : '';
+        
+        return (
           <div
-            className={`max-w-[80%] rounded-lg px-4 py-2 ${
-              message.role === 'user'
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100'
-            }`}
+            key={message.id}
+            className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
           >
-            <div className="whitespace-pre-wrap break-words">
-              {message.content}
+            <div
+              className={`max-w-[80%] rounded-lg px-4 py-2 ${
+                isUser
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100'
+              }`}
+            >
+              <div className="whitespace-pre-wrap break-words">
+                {content}
+              </div>
             </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
       {isLoading && (
         <div className="flex justify-start">
           <div className="bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-2">

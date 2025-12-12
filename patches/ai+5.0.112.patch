@@ -1,0 +1,16 @@
+diff --git a/package.json b/package.json
+index 1234567..abcdefg 100644
+--- a/package.json
++++ b/package.json
+@@ -XX,6 +XX,12 @@
+       "import": "./dist/test/index.mjs",
+       "module": "./dist/test/index.mjs",
+       "require": "./dist/test/index.js"
++    },
++    "./react": {
++      "types": "./dist/react/index.d.ts",
++      "import": "./dist/react/index.mjs",
++      "module": "./dist/react/index.mjs",
++      "require": "./dist/react/index.js"
+     }
+   },
