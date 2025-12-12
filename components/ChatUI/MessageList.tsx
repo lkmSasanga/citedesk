@@ -23,13 +23,20 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
     <div className="flex-1 overflow-y-auto px-4 py-6 space-y-4">
       {messages.map((message) => {
         const isUser = message.role === 'user';
-        const content = typeof message.content === 'string' 
-          ? message.content 
-          : Array.isArray(message.content)
-          ? message.content.map(part => 
-              typeof part === 'string' ? part : (part as any).text || ''
-            ).join('')
-          : '';
+        let content = '';
+        if (typeof message.content === 'string') {
+          content = message.content;
+        } else if (Array.isArray(message.content)) {
+          content = message.content.map(part => {
+            if (typeof part === 'string') {
+              return part;
+            }
+            if (part && typeof part === 'object' && 'text' in part) {
+              return (part as { text: string }).text || '';
+            }
+            return '';
+          }).join('');
+        }
         
         return (
           <div
