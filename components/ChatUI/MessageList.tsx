@@ -25,22 +25,24 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
         const isUser = message.role === 'user';
         let content = '';
         
-        // Handle different message content formats
-        const messageContent = (message as any).content;
-        if (typeof messageContent === 'string') {
-          content = messageContent;
-        } else if (Array.isArray(messageContent)) {
-          content = messageContent.map((part: any) => {
-            if (typeof part === 'string') {
-              return part;
-            }
-            if (part && typeof part === 'object' && 'text' in part) {
-              return part.text || '';
-            }
-            return '';
-          }).join('');
-        } else if ((message as any).text) {
-          content = (message as any).text;
+        // UIMessage uses 'parts' array, extract text from parts
+        if (message.parts && Array.isArray(message.parts)) {
+          content = message.parts
+            .filter((part: any) => part.type === 'text')
+            .map((part: any) => part.text || '')
+            .join('');
+        } else if ((message as any).content) {
+          // Fallback for other formats
+          const messageContent = (message as any).content;
+          if (typeof messageContent === 'string') {
+            content = messageContent;
+          } else if (Array.isArray(messageContent)) {
+            content = messageContent.map((part: any) => {
+              if (typeof part === 'string') return part;
+              if (part?.text) return part.text;
+              return '';
+            }).join('');
+          }
         }
         
         return (
