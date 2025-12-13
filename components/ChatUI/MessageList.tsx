@@ -24,18 +24,23 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
       {messages.map((message) => {
         const isUser = message.role === 'user';
         let content = '';
-        if (typeof message.content === 'string') {
-          content = message.content;
-        } else if (Array.isArray(message.content)) {
-          content = message.content.map(part => {
+        
+        // Handle different message content formats
+        const messageContent = (message as any).content;
+        if (typeof messageContent === 'string') {
+          content = messageContent;
+        } else if (Array.isArray(messageContent)) {
+          content = messageContent.map((part: any) => {
             if (typeof part === 'string') {
               return part;
             }
             if (part && typeof part === 'object' && 'text' in part) {
-              return (part as { text: string }).text || '';
+              return part.text || '';
             }
             return '';
           }).join('');
+        } else if ((message as any).text) {
+          content = (message as any).text;
         }
         
         return (
