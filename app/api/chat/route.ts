@@ -27,7 +27,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { messages } = await req.json();
+    const body = await req.json();
+    const messages = body.messages || body;
 
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
       return new Response(
@@ -46,9 +47,28 @@ export async function POST(req: Request) {
       );
     }
 
-    const userQuestion = latestMessage.content;
+    // Handle different message content formats
+    let userQuestion: string;
+    if (typeof latestMessage.content === 'string') {
+      userQuestion = latestMessage.content;
+    } else if (Array.isArray(latestMessage.content)) {
+      // Extract text from content array
+      userQuestion = latestMessage.content
+        .map((part: any) => {
+          if (typeof part === 'string') return part;
+          if (part?.text) return part.text;
+          if (part?.type === 'text' && part.text) return part.text;
+          return '';
+        })
+        .join('');
+    } else if (latestMessage.text) {
+      // Handle text property
+      userQuestion = latestMessage.text;
+    } else {
+      userQuestion = '';
+    }
 
-    if (!userQuestion || typeof userQuestion !== 'string') {
+    if (!userQuestion || userQuestion.trim() === '') {
       return new Response(
         JSON.stringify({ error: 'User message content is required' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
@@ -92,11 +112,10 @@ export async function POST(req: Request) {
       model: openai(CHAT_CONFIG.model),
       messages: chatMessages,
       temperature: 0.7,
-      // maxTokens is configured at the model level in newer versions
     });
 
     // Return streaming response
-    // useChat from @ai-sdk/react works with toTextStreamResponse
+    // DefaultChatTransport can handle toTextStreamResponse
     return result.toTextStreamResponse();
   } catch (error) {
     console.error('Error in chat API:', error);
