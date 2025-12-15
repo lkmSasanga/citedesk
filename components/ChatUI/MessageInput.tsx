@@ -69,18 +69,18 @@ export function MessageInput({
                 flex items-center justify-center
                 transition-all duration-200 ease-in-out
                 ${canSend
-                  ? 'bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200 cursor-pointer shadow-sm hover:shadow-md'
+                  ? 'bg-green-500 hover:bg-green-600 text-white cursor-pointer shadow-sm hover:shadow-md'
                   : 'bg-transparent cursor-not-allowed opacity-0'
                 }
-                focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2
+                focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-offset-2
                 disabled:cursor-not-allowed
               `}
               aria-label="Send message"
             >
               {isLoading ? (
-                <LoadingOutlined className="text-xs" spin />
+                <LoadingOutlined className="text-xs text-white" spin />
               ) : (
-                <SendOutlined className="text-xs" />
+                <SendOutlined className="text-xs text-white" />
               )}
             </button>
           </div>
