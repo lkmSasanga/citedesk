@@ -58,14 +58,19 @@ export function MessageInput({
               htmlType="submit"
               disabled={!canSend}
               loading={isLoading}
-              className="absolute right-2 bottom-2"
+              className="absolute"
               style={{
+                right: '8px',
+                bottom: '8px',
                 color: canSend ? APP_CONFIG.primaryColor : '#9ca3af',
                 border: 'none',
                 boxShadow: 'none',
-                padding: '4px',
+                padding: '4px 8px',
                 minWidth: 'auto',
-                height: 'auto',
+                height: '32px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
               aria-label="Send message"
             />

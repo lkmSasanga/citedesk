@@ -61,9 +61,9 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                       </svg>
                     </div>
                   )}
-                  <div className={`flex-1 ${isUser ? 'max-w-[85%]' : 'max-w-[90%]'}`}>
+                  <div className={isUser ? 'flex justify-end' : 'flex justify-start'}>
                     <div
-                      className={`inline-block rounded-2xl px-4 py-2.5 ${
+                      className={`rounded-2xl px-4 py-2.5 ${
                         isUser
                           ? 'bg-[#2563eb] text-white'
                           : 'bg-transparent text-gray-900 dark:text-gray-100'
