@@ -50,7 +50,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
           return (
             <div
               key={message.id}
-              className={`group ${isUser ? 'bg-gray-50 dark:bg-[#212121]' : 'bg-white dark:bg-[#171717]'} transition-colors duration-150`}
+              className="group"
             >
               <div className="mx-auto max-w-3xl px-4 py-4">
                 <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} items-start gap-4`}>
@@ -81,7 +81,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
           );
         })}
         {isLoading && (
-          <div className="bg-white dark:bg-[#171717] transition-colors duration-150">
+          <div>
             <div className="mx-auto max-w-3xl px-4 py-4">
               <div className="flex justify-start items-start gap-4">
                 <div className="w-8 h-8 rounded-sm bg-[#19c37d] flex items-center justify-center flex-shrink-0 mt-1">
