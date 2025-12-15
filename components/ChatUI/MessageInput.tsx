@@ -19,11 +19,12 @@ export function MessageInput({
 }: MessageInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Auto-resize textarea
+  // Auto-resize textarea - grows with content
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       const scrollHeight = textareaRef.current.scrollHeight;
+      // Allow it to grow naturally, max 200px then scroll
       textareaRef.current.style.height = `${Math.min(scrollHeight, 200)}px`;
     }
   }, [input]);
@@ -43,7 +44,7 @@ export function MessageInput({
     <form onSubmit={handleSubmit} className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-[#171717]">
       <div className="mx-auto max-w-3xl px-4 py-3">
         <div className="relative flex items-end">
-          <div className="flex-1 relative bg-white dark:bg-gray-800 rounded-2xl border border-gray-300 dark:border-gray-600 shadow-sm">
+          <div className="flex-1 relative bg-white dark:bg-gray-800 rounded-2xl border border-gray-300 dark:border-gray-600 shadow-sm hover:shadow-md transition-shadow duration-200">
             <textarea
               ref={textareaRef}
               value={input}
@@ -52,7 +53,7 @@ export function MessageInput({
               placeholder="Message..."
               disabled={isLoading}
               rows={1}
-              className="w-full resize-none bg-transparent border-0 outline-none px-4 py-3 pr-14 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 text-[15px] leading-6"
+              className="w-full resize-none bg-transparent border-0 outline-none px-4 py-3 pr-12 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 text-[15px] leading-6"
               style={{
                 minHeight: '24px',
                 maxHeight: '200px',
@@ -63,24 +64,23 @@ export function MessageInput({
               type="submit"
               disabled={!canSend}
               className={`
-                absolute right-2 bottom-2
-                w-8 h-8 rounded-full
+                absolute right-1.5 bottom-1.5
+                w-7 h-7 rounded-full
                 flex items-center justify-center
-                transition-all duration-200
+                transition-all duration-200 ease-in-out
                 ${canSend
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
-                  : 'bg-gray-300 dark:bg-gray-600 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                  ? 'bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200 cursor-pointer shadow-sm hover:shadow-md'
+                  : 'bg-transparent cursor-not-allowed opacity-0'
                 }
-                disabled:opacity-50
-                focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1
+                focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2
+                disabled:cursor-not-allowed
               `}
-              style={canSend ? { backgroundColor: APP_CONFIG.primaryColor } : {}}
               aria-label="Send message"
             >
               {isLoading ? (
-                <LoadingOutlined className="text-sm" spin />
+                <LoadingOutlined className="text-xs" spin />
               ) : (
-                <SendOutlined className="text-sm" />
+                <SendOutlined className="text-xs" />
               )}
             </button>
           </div>
