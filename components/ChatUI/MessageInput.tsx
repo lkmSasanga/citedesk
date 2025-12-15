@@ -32,46 +32,44 @@ export function MessageInput({
   const canSend = !isLoading && input.trim().length > 0;
 
   return (
-    <form onSubmit={handleSubmit} className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-      <div className="mx-auto max-w-4xl px-4 py-4">
-        <div className="flex items-end gap-3">
-          <div className="flex-1">
+    <form onSubmit={handleSubmit} className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-[#171717]">
+      <div className="mx-auto max-w-3xl px-4 py-3">
+        <div className="flex items-end gap-2">
+          <div className="flex-1 relative">
             <TextArea
               value={input}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
-              placeholder="Type your message..."
+              placeholder="Message..."
               disabled={isLoading}
               autoSize={{ minRows: 1, maxRows: 6 }}
-              className="rounded-2xl"
+              className="rounded-2xl border-gray-300 dark:border-gray-600"
               style={{
                 fontSize: '15px',
                 lineHeight: '1.5',
-                padding: '12px 16px',
+                padding: '12px 48px 12px 16px',
+                resize: 'none',
+                boxShadow: 'none',
               }}
             />
+            <Button
+              type="text"
+              icon={isLoading ? <LoadingOutlined /> : <SendOutlined />}
+              htmlType="submit"
+              disabled={!canSend}
+              loading={isLoading}
+              className="absolute right-2 bottom-2"
+              style={{
+                color: canSend ? APP_CONFIG.primaryColor : '#9ca3af',
+                border: 'none',
+                boxShadow: 'none',
+                padding: '4px',
+                minWidth: 'auto',
+                height: 'auto',
+              }}
+              aria-label="Send message"
+            />
           </div>
-          <Button
-            type="primary"
-            icon={isLoading ? <LoadingOutlined /> : <SendOutlined />}
-            htmlType="submit"
-            disabled={!canSend}
-            loading={isLoading}
-            shape="circle"
-            size="large"
-            style={{
-              width: '48px',
-              height: '48px',
-              minWidth: '48px',
-              backgroundColor: canSend ? APP_CONFIG.primaryColor : undefined,
-              border: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-            aria-label="Send message"
-          />
         </div>
       </div>
     </form>

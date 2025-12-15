@@ -32,9 +32,9 @@ export function ChatWindow() {
 
 
   return (
-    <div className="flex flex-col h-screen bg-white dark:bg-gray-900">
+    <div className="flex flex-col h-screen bg-white dark:bg-[#171717]">
       {/* Header */}
-      <header className="border-b border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center space-x-3">
+      <header className="border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center space-x-3 bg-white dark:bg-[#171717]">
         {APP_CONFIG.logoUrl && (
           <Image
             src={APP_CONFIG.logoUrl}
@@ -45,7 +45,7 @@ export function ChatWindow() {
             unoptimized={APP_CONFIG.logoUrl.endsWith('.svg')}
           />
         )}
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+        <h1 className="text-lg font-medium text-gray-900 dark:text-gray-100">
           {APP_CONFIG.appName}
         </h1>
       </header>
@@ -76,7 +76,7 @@ export function ChatWindow() {
       />
 
       {/* Footer */}
-      <footer className="border-t border-gray-200 dark:border-gray-700 px-4 py-2 text-center text-xs text-gray-500 dark:text-gray-400">
+      <footer className="border-t border-gray-200 dark:border-gray-800 px-4 py-2 text-center text-xs text-gray-500 dark:text-gray-400 bg-white dark:bg-[#171717]">
         Answers based on your uploaded document(s).
       </footer>
     </div>
