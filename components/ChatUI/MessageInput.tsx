@@ -34,47 +34,45 @@ export function MessageInput({
   return (
     <form onSubmit={handleSubmit} className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-[#171717]">
       <div className="mx-auto max-w-3xl px-4 py-3">
-        <div className="flex items-end gap-2">
-          <div className="flex-1 relative">
-            <TextArea
-              value={input}
-              onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-              placeholder="Message..."
-              disabled={isLoading}
-              autoSize={{ minRows: 1, maxRows: 6 }}
-              className="rounded-2xl border-gray-300 dark:border-gray-600"
-              style={{
-                fontSize: '15px',
-                lineHeight: '1.5',
-                padding: '12px 48px 12px 16px',
-                resize: 'none',
-                boxShadow: 'none',
-              }}
-            />
-            <Button
-              type="text"
-              icon={isLoading ? <LoadingOutlined /> : <SendOutlined />}
-              htmlType="submit"
-              disabled={!canSend}
-              loading={isLoading}
-              className="absolute"
-              style={{
-                right: '8px',
-                bottom: '8px',
-                color: canSend ? APP_CONFIG.primaryColor : '#9ca3af',
-                border: 'none',
-                boxShadow: 'none',
-                padding: '4px 8px',
-                minWidth: 'auto',
-                height: '32px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              aria-label="Send message"
-            />
-          </div>
+        <div className="relative">
+          <TextArea
+            value={input}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            placeholder="Message..."
+            disabled={isLoading}
+            autoSize={{ minRows: 1, maxRows: 6 }}
+            className="rounded-2xl border-gray-300 dark:border-gray-600 pr-12"
+            style={{
+              fontSize: '15px',
+              lineHeight: '1.5',
+              padding: '12px 48px 12px 16px',
+              resize: 'none',
+              boxShadow: 'none',
+            }}
+          />
+          <Button
+            type="text"
+            icon={isLoading ? <LoadingOutlined /> : <SendOutlined />}
+            htmlType="submit"
+            disabled={!canSend}
+            loading={isLoading}
+            className="absolute right-2"
+            style={{
+              bottom: '8px',
+              color: canSend ? APP_CONFIG.primaryColor : '#9ca3af',
+              border: 'none',
+              boxShadow: 'none',
+              padding: '4px 8px',
+              minWidth: 'auto',
+              height: 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10,
+            }}
+            aria-label="Send message"
+          />
         </div>
       </div>
     </form>
