@@ -53,6 +53,14 @@ export async function POST(req: Request) {
     let userQuestion: string;
     if (typeof latestMessage.content === 'string') {
       userQuestion = latestMessage.content;
+    } else if (Array.isArray(latestMessage.parts)) {
+      // UIMessage v5 format: message.parts
+      userQuestion = latestMessage.parts
+        .map((part: { type?: string; text?: string }) => {
+          if (part?.type === 'text' && part.text) return part.text;
+          return '';
+        })
+        .join('');
     } else if (Array.isArray(latestMessage.content)) {
       // Extract text from content array
       userQuestion = latestMessage.content
