@@ -1,4 +1,4 @@
-import pdfParse from 'pdf-parse';
+import { PDFParse } from 'pdf-parse';
 
 /**
  * Parses a PDF file and extracts text content.
@@ -8,11 +8,14 @@ import pdfParse from 'pdf-parse';
  * @throws Error if PDF parsing fails
  */
 export async function parsePdf(pdfBuffer: Buffer): Promise<string> {
+  const parser = new PDFParse({ data: pdfBuffer });
   try {
-    const data = await pdfParse(pdfBuffer);
-    return data.text;
+    const result = await parser.getText();
+    return result.text;
   } catch (error) {
     throw new Error(`Failed to parse PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  } finally {
+    await parser.destroy();
   }
 }
 
@@ -34,22 +37,30 @@ export async function parsePdfWithMetadata(pdfBuffer: Buffer): Promise<{
     pages: number;
   };
 }> {
+  const parser = new PDFParse({ data: pdfBuffer });
   try {
-    const data = await pdfParse(pdfBuffer);
+    const [textResult, infoResult] = await Promise.all([
+      parser.getText(),
+      parser.getInfo(),
+    ]);
+
+    const info = infoResult.info as Record<string, string | undefined> | undefined;
     return {
-      text: data.text,
+      text: textResult.text,
       metadata: {
-        title: data.info?.Title,
-        author: data.info?.Author,
-        subject: data.info?.Subject,
-        keywords: data.info?.Keywords,
-        creator: data.info?.Creator,
-        producer: data.info?.Producer,
-        pages: data.numpages,
+        title: info?.Title,
+        author: info?.Author,
+        subject: info?.Subject,
+        keywords: info?.Keywords,
+        creator: info?.Creator,
+        producer: info?.Producer,
+        pages: textResult.total,
       },
     };
   } catch (error) {
     throw new Error(`Failed to parse PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  } finally {
+    await parser.destroy();
   }
 }
 

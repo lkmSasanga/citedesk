@@ -65,3 +65,10 @@ Context:
 {context}`,
 };
 
+/**
+ * Runtime feature flags.
+ */
+export const FEATURE_FLAGS = {
+  mockMode: process.env.MOCK_MODE === 'true',
+};
+

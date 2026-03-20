@@ -32,53 +32,57 @@ export function ChatWindow() {
 
 
   return (
-    <div className="flex flex-col h-screen bg-white dark:bg-[#171717]">
-      {/* Header */}
-      <header className="border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center space-x-3 bg-white dark:bg-[#171717]">
-        {APP_CONFIG.logoUrl && (
-          <Image
-            src={APP_CONFIG.logoUrl}
-            alt="Logo"
-            width={32}
-            height={32}
-            className="rounded"
-            unoptimized={APP_CONFIG.logoUrl.endsWith('.svg')}
-          />
-        )}
-        <h1 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-          {APP_CONFIG.appName}
-        </h1>
-      </header>
+    <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-[#101010] dark:text-gray-100">
+      <div className="mx-auto flex h-screen max-w-5xl flex-col px-3 py-3 sm:px-4 sm:py-5">
+        <div className="flex h-full flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-[#171717]">
+          <header className="flex items-center gap-3 border-b border-gray-200 px-4 py-3 sm:px-5 dark:border-gray-800">
+            {APP_CONFIG.logoUrl && (
+              <Image
+                src={APP_CONFIG.logoUrl}
+                alt="Logo"
+                width={34}
+                height={34}
+                className="rounded-md"
+                unoptimized={APP_CONFIG.logoUrl.endsWith('.svg')}
+              />
+            )}
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold sm:text-lg">
+                {APP_CONFIG.appName}
+              </h1>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Ask anything about your documents
+              </p>
+            </div>
+          </header>
 
-      {/* Error message */}
-      {error && (
-        <div className="mx-4 mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-800 dark:text-red-200">
-          <p className="text-sm font-medium">Error: {error.message}</p>
-          {error.message.includes('API key') && (
-            <p className="text-xs mt-2 opacity-90">
-              💡 Tip: Check OPENAI_API_SETUP.md for instructions on getting an API key.
-            </p>
+          {error && (
+            <div className="mx-4 mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-200">
+              <p className="text-sm font-medium">Error: {error.message}</p>
+              {error.message.includes('API key') && (
+                <p className="mt-1 text-xs opacity-90">
+                  Tip: Check `OPENAI_API_SETUP.md` for API key setup.
+                </p>
+              )}
+            </div>
           )}
+
+          <div className="min-h-0 flex-1">
+            <MessageList messages={messages} isLoading={isLoading} />
+          </div>
+
+          <MessageInput
+            input={input}
+            handleInputChange={handleInputChange}
+            handleSubmit={handleSubmit}
+            isLoading={isLoading}
+          />
+
+          <footer className="border-t border-gray-200 px-4 py-2 text-center text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+            Answers are generated from uploaded documents.
+          </footer>
         </div>
-      )}
-
-      {/* Messages */}
-      <div className="flex-1 overflow-hidden">
-        <MessageList messages={messages} isLoading={isLoading} />
       </div>
-
-      {/* Input */}
-      <MessageInput
-        input={input}
-        handleInputChange={handleInputChange}
-        handleSubmit={handleSubmit}
-        isLoading={isLoading}
-      />
-
-      {/* Footer */}
-      <footer className="border-t border-gray-200 dark:border-gray-800 px-4 py-2 text-center text-xs text-gray-500 dark:text-gray-400 bg-white dark:bg-[#171717]">
-        Answers based on your uploaded document(s).
-      </footer>
     </div>
   );
 }
