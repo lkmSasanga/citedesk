@@ -1,7 +1,7 @@
 import { streamText } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { getRelevantChunks } from '@/lib/rag/query';
-import { CHAT_CONFIG } from '@/lib/config';
+import { CHAT_CONFIG, FEATURE_FLAGS } from '@/lib/config';
 
 export const maxDuration = 30; // Vercel timeout limit
 
@@ -12,8 +12,10 @@ export const maxDuration = 30; // Vercel timeout limit
  * Uses Vercel AI SDK for streaming responses.
  */
 export async function POST(req: Request) {
+  const isMockMode = FEATURE_FLAGS.mockMode;
+
   // Check for OpenAI API key early
-  if (!process.env.OPENAI_API_KEY) {
+  if (!isMockMode && !process.env.OPENAI_API_KEY) {
     return new Response(
       JSON.stringify({ 
         error: 'OpenAI API key is not configured',
@@ -54,7 +56,7 @@ export async function POST(req: Request) {
     } else if (Array.isArray(latestMessage.content)) {
       // Extract text from content array
       userQuestion = latestMessage.content
-        .map((part: any) => {
+        .map((part: { type?: string; text?: string } | string) => {
           if (typeof part === 'string') return part;
           if (part?.text) return part.text;
           if (part?.type === 'text' && part.text) return part.text;
@@ -92,6 +94,25 @@ export async function POST(req: Request) {
 
     // Build system prompt with context
     const systemPrompt = CHAT_CONFIG.systemPrompt.replace('{context}', context);
+
+    if (isMockMode) {
+      const previewChunks = relevantChunks.slice(0, 2);
+      const mockedAnswer = [
+        'MOCK MODE RESPONSE (no OpenAI call)',
+        '',
+        `Question: ${userQuestion}`,
+        '',
+        previewChunks.length > 0
+          ? `Top matched context snippets:\n- ${previewChunks.join('\n- ')}`
+          : 'No indexed context found yet. Try running the indexing command first.',
+        '',
+        'This response is for local testing only.',
+      ].join('\n');
+
+      return new Response(mockedAnswer, {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
 
     // Prepare messages for OpenAI
     // We'll use the system prompt and the conversation history

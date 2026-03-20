@@ -48,6 +48,7 @@ function parseArgs(): CliArgs {
  */
 async function indexDocument() {
   const args = parseArgs();
+  const isMockMode = process.env.MOCK_MODE === 'true';
 
   // Validate required arguments
   if (!args.path) {
@@ -63,7 +64,7 @@ async function indexDocument() {
   }
 
   // Validate environment variables
-  if (!process.env.OPENAI_API_KEY) {
+  if (!isMockMode && !process.env.OPENAI_API_KEY) {
     console.error('❌ Error: OPENAI_API_KEY environment variable is not set');
     process.exit(1);
   }
@@ -87,6 +88,10 @@ async function indexDocument() {
   }
 
   try {
+    if (isMockMode) {
+      console.log('🧪 MOCK_MODE enabled: using deterministic mock embeddings');
+    }
+
     console.log('📄 Reading PDF file...');
     const filePath = resolve(process.cwd(), args.path);
     const pdfBuffer = readFileSync(filePath);

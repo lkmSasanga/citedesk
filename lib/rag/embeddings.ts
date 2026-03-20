@@ -1,5 +1,35 @@
 import OpenAI from 'openai';
 
+const EMBEDDING_DIMENSION = 1536;
+
+function isMockModeEnabled(): boolean {
+  return process.env.MOCK_MODE === 'true';
+}
+
+/**
+ * Deterministic mock embedding for local testing without OpenAI.
+ * Produces a stable 1536-dim vector from input text.
+ */
+function createMockEmbedding(text: string): number[] {
+  const vector = new Array<number>(EMBEDDING_DIMENSION);
+  let seed = 2166136261;
+
+  for (let i = 0; i < text.length; i++) {
+    seed ^= text.charCodeAt(i);
+    seed = Math.imul(seed, 16777619);
+    seed >>>= 0;
+  }
+
+  for (let i = 0; i < EMBEDDING_DIMENSION; i++) {
+    seed ^= i + 1;
+    seed = Math.imul(seed, 1103515245) + 12345;
+    seed >>>= 0;
+    vector[i] = (seed / 0xffffffff) * 2 - 1;
+  }
+
+  return vector;
+}
+
 /**
  * Creates an OpenAI client instance.
  * Uses the API key from environment variables.
@@ -19,6 +49,10 @@ function getOpenAIClient(): OpenAI {
  * @returns Promise resolving to the embedding vector (1536 dimensions)
  */
 export async function createEmbedding(text: string): Promise<number[]> {
+  if (isMockModeEnabled()) {
+    return createMockEmbedding(text);
+  }
+
   const openai = getOpenAIClient();
   
   try {
@@ -45,6 +79,10 @@ export async function createEmbedding(text: string): Promise<number[]> {
 export async function embedTexts(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) {
     return [];
+  }
+
+  if (isMockModeEnabled()) {
+    return texts.map((text) => createMockEmbedding(text));
   }
 
   const openai = getOpenAIClient();
