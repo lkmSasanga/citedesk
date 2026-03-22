@@ -64,12 +64,11 @@ export function MessageInput({
               disabled={!canSend}
               className={`
                 absolute bottom-2 right-2
-                w-8 h-8 rounded-full
-                flex items-center justify-center
+                flex h-8 w-8 items-center justify-center rounded-full
                 transition-all duration-200 ease-in-out
                 ${canSend
-                  ? 'cursor-pointer bg-green-500 text-white shadow-sm hover:scale-105 hover:bg-green-600 hover:shadow-md active:scale-95 active:bg-green-700'
-                  : 'cursor-not-allowed bg-gray-300 text-white opacity-60 dark:bg-gray-600'
+                  ? 'cursor-pointer bg-green-500 shadow-sm hover:scale-105 hover:bg-green-600 hover:shadow-md active:scale-95 active:bg-green-700 [&_.anticon]:text-white! [&_.anticon_svg]:text-white!'
+                  : 'cursor-not-allowed bg-gray-300 opacity-60 dark:bg-gray-600'
                 }
                 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-offset-2 dark:focus:ring-offset-[#171717]
                 disabled:cursor-not-allowed
@@ -77,9 +76,27 @@ export function MessageInput({
               aria-label="Send message"
             >
               {isLoading ? (
-                <LoadingOutlined className="text-sm text-white" spin style={{ fontSize: '14px' }} />
+                <LoadingOutlined
+                  spin
+                  className="text-sm!"
+                  style={{
+                    fontSize: 14,
+                    color: canSend ? '#ffffff' : '#f3f4f6',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                />
               ) : (
-                <SendOutlined className="text-white" style={{ fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }} />
+                <SendOutlined
+                  style={{
+                    fontSize: 14,
+                    color: canSend ? '#ffffff' : '#e5e7eb',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                />
               )}
             </button>
           </div>
