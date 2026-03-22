@@ -40,12 +40,65 @@ function extractMessageText(message: UIMessage): string {
 
 export function MessageList({ messages, isLoading }: MessageListProps) {
   if (messages.length === 0 && !isLoading) {
+    const hints = [
+      'Summarize the essentials',
+      'Clarify a policy or clause',
+      'Find dates, names, or figures',
+    ];
+
     return (
-      <div className="flex h-full items-center justify-center px-4">
-        <div className="max-w-xl rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-6 py-10 text-center dark:border-gray-700 dark:bg-gray-800/50">
-          <p className="text-base text-gray-600 dark:text-gray-300 sm:text-lg">
-            {APP_CONFIG.welcomeMessage}
+      <div className="flex h-full min-h-[40vh] items-center justify-center px-4 py-8">
+        <div className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-gray-200/80 bg-linear-to-b from-white to-gray-50/90 px-8 py-12 text-center shadow-sm dark:border-gray-700/80 dark:from-gray-900 dark:to-gray-900/80">
+          <div
+            className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-green-500/10 blur-2xl dark:bg-green-400/10"
+            aria-hidden
+          />
+          <div
+            className="pointer-events-none absolute -bottom-12 -left-12 h-32 w-32 rounded-full bg-emerald-500/5 blur-2xl dark:bg-emerald-400/5"
+            aria-hidden
+          />
+
+          <div className="relative mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-green-500/10 ring-1 ring-green-500/20 dark:bg-green-400/10 dark:ring-green-400/20">
+            <svg
+              className="h-7 w-7 text-green-600 dark:text-green-400"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              aria-hidden
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.176C3.202 15.42 2.25 13.785 2.25 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"
+              />
+            </svg>
+          </div>
+
+          <h2 className="relative text-balance text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-50 sm:text-2xl">
+            {APP_CONFIG.welcomeHeadline}
+          </h2>
+          <p className="relative mt-3 text-pretty text-sm leading-relaxed text-gray-600 dark:text-gray-400 sm:text-base">
+            {APP_CONFIG.welcomeSubtext}
           </p>
+
+          <ul
+            className="relative mt-8 flex flex-col gap-2.5 text-left text-sm text-gray-500 dark:text-gray-500 sm:mx-auto sm:max-w-xs"
+            aria-label="Example questions"
+          >
+            {hints.map((hint) => (
+              <li
+                key={hint}
+                className="flex items-start gap-2.5 rounded-xl border border-gray-100 bg-white/60 px-3.5 py-2.5 dark:border-gray-700/60 dark:bg-gray-800/40"
+              >
+                <span
+                  className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-green-500 dark:bg-green-400"
+                  aria-hidden
+                />
+                <span>{hint}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     );

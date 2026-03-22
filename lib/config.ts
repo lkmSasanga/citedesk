@@ -23,9 +23,19 @@ export const APP_CONFIG = {
   logoUrl: '/logo-default.svg',
 
   /**
-   * Welcome message shown before the first user message
+   * Empty-state headline (before first user message).
+   * Override per client via NEXT_PUBLIC_WELCOME_HEADLINE.
    */
-  welcomeMessage: 'Hi! Ask me anything about this document.',
+  welcomeHeadline:
+    process.env.NEXT_PUBLIC_WELCOME_HEADLINE ?? 'How can we help?',
+
+  /**
+   * Supporting line under the headline—sets expectations (grounded answers, your content).
+   * Override via NEXT_PUBLIC_WELCOME_SUBTEXT.
+   */
+  welcomeSubtext:
+    process.env.NEXT_PUBLIC_WELCOME_SUBTEXT ??
+    'Responses are drawn from your uploaded materials—ask in plain language.',
 
   /**
    * Whether password authentication is required

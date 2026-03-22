@@ -35,7 +35,7 @@ The goal is to build once, then **reuse** this project for multiple clients with
 - **Branding config** (`APP_CONFIG`) for:
   - App name
   - Primary color
-  - Welcome message
+  - Empty-state headline / subtext
   - Logo URL
 - **Single-dataset per deployment** (simple and Fiverr-friendly)
 - Optional **simple password protection** (for Premium package)
@@ -89,6 +89,50 @@ The goal is to build once, then **reuse** this project for multiple clients with
 - `scripts/index-doc.ts` – CLI for indexing docs
 - `app/api/chat/route.ts` – chat API using Vercel AI SDK
 - `app/page.tsx` + `components/ChatUI/*` – frontend chat UI
+
+---
+
+## 🧩 Routes (full page vs embed preview)
+
+| Route | Purpose |
+|--------|---------|
+| `/` | Full-page chat (default product experience) |
+| `/chat-widget` | Compact chat UI for **iframe / widget** embeds (same behavior, tighter chrome) |
+| `/embed-demo` | **Local preview**: fake “client website” + bottom-right widget loading `/chat-widget` in an iframe |
+
+### Embedding on WordPress, Webflow, Shopify, etc.
+
+Yes. Any platform that allows a **custom HTML** block (or script) can host the widget:
+
+1. Deploy this app (e.g. Vercel) and note the public URL, e.g. `https://your-chatbot.vercel.app`.
+2. Add an **iframe** pointing at the widget route:
+
+```html
+<iframe
+  src="https://your-chatbot.vercel.app/chat-widget"
+  title="Chat"
+  width="400"
+  height="620"
+  style="border:0;border-radius:16px;max-width:100%;"
+  allow="clipboard-write"
+></iframe>
+```
+
+Adjust width/height and wrap in a fixed bottom-right container if you want a floating widget (CSS on the parent site).
+
+### Who is allowed to embed? (`frame-ancestors`)
+
+`/chat-widget` sends a **`Content-Security-Policy: frame-ancestors ...`** header so only listed **origins** may iframe it (browsers block other sites).
+
+| Env | Behavior |
+|-----|----------|
+| *(unset)* | Only **`'self'`** — same deployment can iframe (e.g. `/embed-demo` on the same domain). |
+| `ALLOWED_EMBED_ORIGINS` | Comma-separated origins, e.g. `https://www.client.com,https://client.com` — those sites **plus** `'self'` may embed. |
+| `ALLOW_EMBED_ANYWHERE=true` | **`frame-ancestors *`** — any site may embed (**insecure**; local testing only). |
+
+Set `ALLOWED_EMBED_ORIGINS` in `.env.local` (local) and in Vercel **Environment Variables** (production).
+
+**Note:** This protects **who can embed the UI**. Your **API** (`/api/chat`) is separate: rate limiting, auth, and API keys are still important for production (see `SECURITY.md`).
 
 ---
 
@@ -242,8 +286,8 @@ npm run index-doc -- --path=<path-to-pdf> --title="Document Title" [--slug=optio
 
 **Optional:**
 
-- Show a short `welcomeMessage` before first user message
-- Footer text like "Answers based on your uploaded document(s)."
+- Empty-state headline + subtext (`welcomeHeadline` / `welcomeSubtext`, or `NEXT_PUBLIC_*` overrides)
+- Footer line under the chat input
 
 ---
 
@@ -256,7 +300,8 @@ export const APP_CONFIG = {
   appName: process.env.NEXT_PUBLIC_APP_NAME ?? 'Docs AI Chat',
   primaryColor: '#2563eb',
   logoUrl: '/logo-default.png',
-  welcomeMessage: 'Hi! Ask me anything about this document.',
+  welcomeHeadline: 'How can we help?',
+  welcomeSubtext: 'Responses are drawn from your uploaded materials—ask in plain language.',
   authRequired: false, // true for Premium
 };
 ```
