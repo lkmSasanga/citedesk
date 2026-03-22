@@ -87,7 +87,8 @@ export const APP_CONFIG = {
   appName: 'My Test Chatbot',
   primaryColor: '#ff6b6b', // Try different colors
   logoUrl: '/logo-default.svg',
-  welcomeMessage: 'Welcome! Test message here.',
+  welcomeHeadline: 'How can we help?',
+  welcomeSubtext: 'Responses are drawn from your uploaded materials.',
   authRequired: false,
 };
 ```

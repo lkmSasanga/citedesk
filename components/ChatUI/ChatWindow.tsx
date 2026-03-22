@@ -8,7 +8,18 @@ import { MessageInput } from './MessageInput';
 import { APP_CONFIG } from '@/lib/config';
 import Image from 'next/image';
 
-export function ChatWindow() {
+export type ChatWindowVariant = 'page' | 'embed';
+
+interface ChatWindowProps {
+  /**
+   * `embed` — fills a parent (e.g. iframe) for widget / embedded previews.
+   * `page` — full app shell (default home experience).
+   */
+  variant?: ChatWindowVariant;
+}
+
+export function ChatWindow({ variant = 'page' }: ChatWindowProps) {
+  const embed = variant === 'embed';
   const [input, setInput] = useState('');
   const { messages, sendMessage, status, error } = useChat({
     transport: new DefaultChatTransport({
@@ -32,9 +43,25 @@ export function ChatWindow() {
 
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-[#101010] dark:text-gray-100">
-      <div className="mx-auto flex h-screen max-w-5xl flex-col px-3 py-3 sm:px-4 sm:py-5">
-        <div className="flex h-full flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-[#171717]">
+    <div
+      className={
+        embed
+          ? 'flex h-full min-h-0 flex-col bg-gray-50 text-gray-900 dark:bg-[#101010] dark:text-gray-100'
+          : 'min-h-screen bg-gray-50 text-gray-900 dark:bg-[#101010] dark:text-gray-100'
+      }
+    >
+      <div
+        className={
+          embed
+            ? 'flex h-full min-h-0 flex-1 flex-col px-2 py-2 sm:px-3 sm:py-3'
+            : 'mx-auto flex h-screen max-w-5xl flex-col px-3 py-3 sm:px-4 sm:py-5'
+        }
+      >
+        <div
+          className={`flex min-h-0 flex-1 flex-col overflow-hidden border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-[#171717] ${
+            embed ? 'rounded-2xl' : 'h-full rounded-3xl'
+          }`}
+        >
           <header className="flex items-center gap-3 border-b border-gray-200 px-4 py-3 sm:px-5 dark:border-gray-800">
             {APP_CONFIG.logoUrl && (
               <Image
@@ -51,7 +78,7 @@ export function ChatWindow() {
                 {APP_CONFIG.appName}
               </h1>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Ask anything about your documents
+                Grounded answers from your content
               </p>
             </div>
           </header>
@@ -78,9 +105,11 @@ export function ChatWindow() {
             isLoading={isLoading}
           />
 
-          <footer className="border-t border-gray-200 px-4 py-2 text-center text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
-            Answers are generated from uploaded documents.
-          </footer>
+          {!embed && (
+            <footer className="border-t border-gray-200 px-4 py-2 text-center text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+              Answers are generated from uploaded documents.
+            </footer>
+          )}
         </div>
       </div>
     </div>
