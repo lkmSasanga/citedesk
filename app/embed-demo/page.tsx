@@ -60,46 +60,51 @@ export default function EmbedDemoPage() {
         </div>
       </main>
 
-      {/* Floating widget */}
+      {/* Floating widget — panel stays mounted for smooth enter/exit */}
       <div className="pointer-events-none fixed bottom-0 right-0 z-50 flex flex-col items-end gap-3 p-4 sm:p-6">
-        {open && (
-          <div
-            className="pointer-events-auto flex h-[min(620px,calc(100dvh-8rem))] w-[min(100vw-2rem,400px)] flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl shadow-slate-900/15"
-          >
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/90 px-3 py-2">
-              <span className="text-xs font-medium text-slate-600">Widget preview</span>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-red-600 transition hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
-                aria-label="Close widget"
+        <div
+          className={[
+            'flex h-[min(620px,calc(100dvh-8rem))] w-[min(100vw-2rem,400px)] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl shadow-slate-900/15 will-change-transform',
+            'transform-gpu transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+            open
+              ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
+              : 'pointer-events-none translate-y-[calc(100%+12px)] scale-95 opacity-0',
+          ].join(' ')}
+          aria-hidden={!open}
+          inert={!open ? true : undefined}
+        >
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/90 px-3 py-2">
+            <span className="text-xs font-medium text-slate-600">Widget preview</span>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="group flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-red-50 dark:hover:bg-red-950/40"
+              aria-label="Close widget"
+            >
+              <svg
+                className="h-5 w-5 stroke-slate-500 transition-colors group-hover:stroke-red-600 dark:stroke-slate-400 dark:group-hover:stroke-red-400"
+                viewBox="0 0 24 24"
+                fill="none"
+                strokeWidth={2}
+                strokeLinecap="round"
+                aria-hidden
               >
-                <svg
-                  className="h-5 w-5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  aria-hidden
-                >
-                  <path d="M18 6L6 18M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <iframe
-              title="Embedded chat widget"
-              src="/chat-widget"
-              className="min-h-0 min-w-0 flex-1 border-0 bg-white"
-              allow="clipboard-write"
-            />
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
           </div>
-        )}
+          <iframe
+            title="Embedded chat widget"
+            src="/chat-widget"
+            className="min-h-0 min-w-0 flex-1 border-0 bg-white"
+            allow="clipboard-write"
+          />
+        </div>
 
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-600 shadow-lg shadow-green-900/25 transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 [&_svg]:text-white"
+          className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-600 shadow-lg shadow-green-900/25 transition-[transform,box-shadow] duration-300 ease-out hover:scale-105 hover:bg-green-700 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 active:scale-95 [&_svg]:text-white"
           aria-expanded={open}
           aria-label={open ? 'Hide chat widget' : 'Open chat widget'}
         >
