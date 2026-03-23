@@ -6,7 +6,7 @@ import { DefaultChatTransport } from 'ai';
 import { MessageList } from './MessageList';
 import { MessageInput } from './MessageInput';
 import { APP_CONFIG } from '@/lib/config';
-import Image from 'next/image';
+import { AssistantAvatar } from '@/components/ChatUI/AssistantAvatar';
 
 export type ChatWindowVariant = 'page' | 'embed';
 
@@ -63,21 +63,19 @@ export function ChatWindow({ variant = 'page' }: ChatWindowProps) {
           }`}
         >
           <header className="flex items-center gap-3 border-b border-gray-200 px-4 py-3 sm:px-5 dark:border-gray-800">
-            {APP_CONFIG.logoUrl && (
-              <Image
-                src={APP_CONFIG.logoUrl}
-                alt="Logo"
-                width={34}
-                height={34}
-                className="rounded-md"
-                unoptimized={APP_CONFIG.logoUrl.endsWith('.svg')}
-              />
-            )}
-            <div className="min-w-0">
+            <AssistantAvatar />
+            <div className="min-w-0 flex-1">
               <h1 className="truncate text-base font-semibold sm:text-lg">
-                {APP_CONFIG.appName}
+                <span>{APP_CONFIG.appName}</span>
+                <span className="font-normal text-gray-400 dark:text-gray-500">
+                  {' '}
+                  ·{' '}
+                </span>
+                <span className="font-medium text-gray-800 dark:text-gray-100">
+                  {APP_CONFIG.assistantName}
+                </span>
               </h1>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="truncate text-xs text-gray-500 dark:text-gray-400">
                 Grounded answers from your content
               </p>
             </div>

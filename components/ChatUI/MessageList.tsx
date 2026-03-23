@@ -9,14 +9,16 @@ interface MessageListProps {
   isLoading: boolean;
 }
 
-type TextPart = { type: 'text'; text?: string };
 type UnknownPart = { type?: string; text?: string } | string;
 
 function extractMessageText(message: UIMessage): string {
   if (message.parts && Array.isArray(message.parts)) {
     return message.parts
-      .filter((part): part is TextPart => typeof part === 'object' && part?.type === 'text')
-      .map((part) => part.text ?? '')
+      .filter(
+        (part): boolean =>
+          typeof part === 'object' && part !== null && (part as { type?: string }).type === 'text'
+      )
+      .map((part) => (part as { text?: string }).text ?? '')
       .join('');
   }
 

@@ -18,9 +18,16 @@ export const APP_CONFIG = {
   primaryColor: '#2563eb', // Blue-600
 
   /**
-   * URL path to the logo image (relative to public folder)
+   * URL path to a brand logo (public folder). Not shown in the chat header
+   * (header uses the assistant avatar). Use for marketing, favicon, or future layouts.
    */
   logoUrl: '/logo-default.svg',
+
+  /**
+   * Humanoid assistant display name (shown next to the app title).
+   * Override with NEXT_PUBLIC_ASSISTANT_NAME per client.
+   */
+  assistantName: process.env.NEXT_PUBLIC_ASSISTANT_NAME ?? 'Maya',
 
   /**
    * Empty-state headline (before first user message).
