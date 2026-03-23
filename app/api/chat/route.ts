@@ -1,7 +1,9 @@
 import { streamText } from 'ai';
+import type { UIMessage } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { getRelevantChunks } from '@/lib/rag/query';
-import { CHAT_CONFIG, FEATURE_FLAGS } from '@/lib/config';
+import { APP_CONFIG, CHAT_CONFIG, FEATURE_FLAGS } from '@/lib/config';
+import { createMockChatUIMessageResponse } from '@/lib/mock-chat-ui';
 
 export const maxDuration = 30; // Vercel timeout limit
 
@@ -85,42 +87,32 @@ export async function POST(req: Request) {
       );
     }
 
-    // Retrieve relevant chunks using RAG
+    /**
+     * MOCK_MODE: no OpenAI chat, no Supabase/RAG — returns a UI message stream
+     * compatible with useChat + DefaultChatTransport (plain text breaks the client).
+     */
+    if (isMockMode) {
+      return createMockChatUIMessageResponse(
+        messages,
+        userQuestion.trim(),
+        APP_CONFIG.assistantName
+      );
+    }
+
+    // Retrieve relevant chunks using RAG (production / full stack)
     let relevantChunks: string[] = [];
     try {
       relevantChunks = await getRelevantChunks(userQuestion, CHAT_CONFIG.ragTopK);
     } catch (error) {
       console.error('Error retrieving relevant chunks:', error);
-      // Continue with empty context if RAG fails
       relevantChunks = [];
     }
 
-    // Build context from chunks
     const context = relevantChunks.length > 0
       ? relevantChunks.join('\n\n---\n\n')
       : 'No relevant context found in the documents.';
 
-    // Build system prompt with context
     const systemPrompt = CHAT_CONFIG.systemPrompt.replace('{context}', context);
-
-    if (isMockMode) {
-      const previewChunks = relevantChunks.slice(0, 2);
-      const mockedAnswer = [
-        'MOCK MODE RESPONSE (no OpenAI call)',
-        '',
-        `Question: ${userQuestion}`,
-        '',
-        previewChunks.length > 0
-          ? `Top matched context snippets:\n- ${previewChunks.join('\n- ')}`
-          : 'No indexed context found yet. Try running the indexing command first.',
-        '',
-        'This response is for local testing only.',
-      ].join('\n');
-
-      return new Response(mockedAnswer, {
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-      });
-    }
 
     // Prepare messages for OpenAI
     // We'll use the system prompt and the conversation history
@@ -143,9 +135,10 @@ export async function POST(req: Request) {
       temperature: 0.7,
     });
 
-    // Return streaming response
-    // DefaultChatTransport can handle toTextStreamResponse
-    return result.toTextStreamResponse();
+    // UI message stream — required for useChat + DefaultChatTransport (AI SDK v5)
+    return result.toUIMessageStreamResponse({
+      originalMessages: messages as UIMessage[],
+    });
   } catch (error) {
     console.error('Error in chat API:', error);
     return new Response(

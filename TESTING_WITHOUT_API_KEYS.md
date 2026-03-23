@@ -36,12 +36,17 @@ You can test most of the UI and components without OpenAI API keys! Here's what 
 - ✅ Welcome message displays
 - ✅ App name in header
 
-## ❌ What You CANNOT Test Without API Keys
+## ❌ What You CANNOT Test Without API Keys (unless MOCK_MODE)
 
-- ❌ Actual chat responses
-- ❌ Document indexing (requires OpenAI for embeddings)
-- ❌ RAG query functionality
-- ❌ Streaming responses
+- ❌ **Real** LLM answers from OpenAI
+- ❌ Document indexing (needs OpenAI embeddings unless you only use `MOCK_MODE` embeddings + Supabase)
+- ❌ Real RAG against Supabase (needs a working DB connection)
+
+### MOCK_MODE (`MOCK_MODE=true` in `.env.local`)
+
+- ✅ **Chat replies appear** in the UI (mock copy, streamed like production)
+- ✅ No OpenAI chat calls; no Supabase calls for chat (RAG is skipped in mock)
+- ❌ Not a substitute for production quality answers
 
 ## 🚀 How to Test Locally
 
@@ -65,10 +70,15 @@ You should see:
 
 ### Step 3: Try Sending a Message
 
-1. Type a message in the input field
-2. Click "Send" or press Enter
-3. You'll see an error message (expected!)
-4. The error should say: "OpenAI API key is not configured"
+**Option A — MOCK_MODE (no OpenAI key needed for chat UI)**
+
+1. Add to `.env.local`: `MOCK_MODE=true`
+2. Restart `npm run dev`
+3. Send a message — you should get a **mock assistant reply** (streamed), not an error.
+
+**Option B — No mock mode, no key**
+
+1. With `MOCK_MODE=false` and no `OPENAI_API_KEY`, you may see an error when sending (expected).
 
 ### Step 4: Test UI Features
 
