@@ -1,35 +1,68 @@
 {
   "name": "pdf-chatbot",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Open-source, self-hosted support chatbot that answers from your own documents, with citations, an admin dashboard and a one-line website embed. Built with Next.js, the Vercel AI SDK, OpenAI and Supabase pgvector.",
+  "license": "MIT",
+  "author": "Malindu Sasanga (https://www.malindusasanga.com)",
+  "homepage": "https://github.com/lkmSasanga/pdf-chatbot#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lkmSasanga/pdf-chatbot.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lkmSasanga/pdf-chatbot/issues"
+  },
+  "keywords": [
+    "rag",
+    "chatbot",
+    "support-bot",
+    "pdf",
+    "chat-widget",
+    "embeddable",
+    "self-hosted",
+    "nextjs",
+    "openai",
+    "supabase",
+    "pgvector",
+    "vercel-ai-sdk"
+  ],
   "private": true,
+  "engines": {
+    "node": ">=20.12"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "check": "npm run lint && npm run typecheck && npm test",
     "index-doc": "tsx scripts/index-doc.ts"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^2.0.85",
-    "@ai-sdk/react": "^2.0.114",
-    "@ant-design/icons": "^6.1.0",
+    "@ai-sdk/openai": "^3.0.150",
+    "@ai-sdk/react": "^3.0.354",
     "@supabase/supabase-js": "^2.87.1",
-    "ai": "^5.0.112",
-    "antd": "^6.1.0",
+    "ai": "^6.0.351",
+    "geist": "^1.10.0",
     "next": "^16.0.10",
     "openai": "^6.10.0",
     "pdf-parse": "^2.4.5",
     "react": "19.2.1",
-    "react-dom": "19.2.1"
+    "react-dom": "19.2.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-pgvector": "^0.1.3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.0.8",
-    "patch-package": "^8.0.1",
     "tailwindcss": "^4",
     "tsx": "^4.19.2",
     "typescript": "^5"

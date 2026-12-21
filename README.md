@@ -1,429 +1,260 @@
-# Docs AI Chatbot Boilerplate
+# PDF Chatbot
 
-Reusable boilerplate for a **"chat with your docs"** AI chatbot.
+**An open-source, self-hosted support chatbot that answers from your own documents.**
 
-This project is designed to power my Fiverr gig:
-> AI chatbot that lets users **chat with PDFs / documents**, with fast delivery and simple branding.
+Upload your PDFs, handbooks or FAQs, and add a chat widget to any website with one line of HTML. Every answer cites the page it came from, and the dashboard shows you the questions your documents couldn't answer, so you know exactly what to write next.
 
-The goal is to build once, then **reuse** this project for multiple clients with minimal changes (docs + branding + deployment).
+Think of it as a self-hosted alternative to hosted "chat with your docs" services: your data stays in your own Supabase project, and you pay only for your own OpenAI usage.
 
----
+[![CI](https://github.com/lkmSasanga/pdf-chatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/lkmSasanga/pdf-chatbot/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-## 🎯 Project Goals
+![Demo: a visitor opens the chat widget on a website, asks a question and gets an answer that cites the handbook page it came from](docs/screenshots/demo.gif)
 
-- Build a **Next.js + Vercel AI SDK** app that:
-  - Lets users ask questions about their **PDFs / text docs**
-  - Uses **RAG (Retrieval-Augmented Generation)** on Supabase/pgvector
-  - Streams responses like ChatGPT
-- Make it easy to:
-  - Change **branding** via a single config file
-  - Index 1–5 docs per project with a CLI script
-  - Deploy to **Vercel** (my account or the client's)
-- Keep the code **simple, clean and well-documented** so I can hand over source to clients.
+## Features
 
----
+- **Cited answers.** Every answer links to the document and page it came from, with the exact passage one click away. The assistant says so when the documents don't cover a question.
+- **One-line website embed.** `<script src=".../widget.js">` adds a floating chat button to any site: WordPress, Webflow, Shopify or plain HTML. Only sites you allow can embed it.
+- **Admin dashboard.** Upload and delete documents in the browser, see usage at a glance, and copy your embed snippet.
+- **"No match" insights.** Questions your documents couldn't answer are flagged, so you can see the gaps in your content.
+- **Built for public traffic.** Per-visitor rate limiting that works across serverless instances, message length limits, an optional visitor password, and Row Level Security on every table.
+- **PDF, Markdown and text files.** Indexed page by page, from the dashboard or the CLI.
+- **Mock mode.** Try the whole UI locally without any API keys.
+- **Easy to brand.** App name, assistant name, welcome copy and widget color are all configurable.
 
-## ✨ Features (v1 scope)
+## Screenshots
 
-- ChatGPT-style **chat UI** (input, history, streaming)
-- **RAG** pipeline:
-  - PDF → text
-  - text → chunks
-  - chunks → embeddings
-  - vector search for relevant context
-- **Supabase + pgvector** as vector store
-- **Branding config** (`APP_CONFIG`) for:
-  - App name
-  - Primary color
-  - Empty-state headline / subtext
-  - Logo URL
-- **Single-dataset per deployment** (simple and Fiverr-friendly)
-- Optional **simple password protection** (for Premium package)
-- Ready to be reused as:
-  - Hosted demo link
-  - Embedded iframe in websites
-  - Deployed on client's own Vercel project
+All screenshots use the bundled sample document, [`examples/sample-handbook.pdf`](examples/sample-handbook.pdf).
 
----
+**Cited answers.** Each answer links to the page it came from; expand a source to see the exact passage.
 
-## 🏗️ Tech Stack
+![Chat answer with a page-numbered citation](docs/screenshots/chat.png)
 
-- **Framework:** Next.js (App Router, TypeScript)
-- **AI SDK:** Vercel AI SDK (`ai`)
-- **Models:** OpenAI (GPT-4o / gpt-4o-mini / similar)
-- **Vector DB:** Supabase (Postgres + `pgvector`)
-- **Storage:** Supabase tables: `documents`, `document_chunks`
-- **Parsing:** Node PDF library (`pdf-parse`)
-- **Styling:** Tailwind CSS
+**Admin dashboard.** Upload documents, watch usage, spot unanswered questions and copy the embed snippet.
 
----
+![Admin dashboard with documents, question log and embed snippet](docs/screenshots/admin.png)
 
-## 🧱 Architecture Overview
+**Embedded on any website** with one `<script>` tag.
 
-### High-level flow
+![Chat widget open on a sample website](docs/screenshots/widget.png)
 
-1. Client uploads docs (outside the app).
-2. I run `scripts/index-doc.ts` locally:
-   - Read PDF file
-   - Extract text
-   - Chunk text
-   - Create embeddings via OpenAI
-   - Store chunks + embeddings in Supabase
-3. User opens the web app:
-   - Sees branded chat page
-4. User asks a question:
-   - Chat API embeds query
-   - Finds similar chunks using vector search
-   - Sends context + question to OpenAI via Vercel AI SDK
-   - Streams answer back to UI
+<details>
+<summary><b>Mobile and dark mode</b></summary>
+<br>
+<img src="docs/screenshots/mobile-dark.png" alt="Chat on a phone in dark mode" width="320">
+</details>
 
-### Important modules
+## How it works
 
-- `lib/config.ts` – branding + feature flags
-- `lib/pdf/` – PDF → text
-- `lib/rag/chunking.ts` – text → chunks
-- `lib/rag/embeddings.ts` – text → embeddings
-- `lib/rag/query.ts` – vector similarity search
-- `lib/supabase.ts` – Supabase client
-- `lib/auth.ts` – optional password guard
-- `scripts/index-doc.ts` – CLI for indexing docs
-- `app/api/chat/route.ts` – chat API using Vercel AI SDK
-- `app/page.tsx` + `components/ChatUI/*` – frontend chat UI
-
----
-
-## 🧩 Routes (full page vs embed preview)
-
-| Route | Purpose |
-|--------|---------|
-| `/` | Full-page chat (default product experience) |
-| `/chat-widget` | Compact chat UI for **iframe / widget** embeds (same behavior, tighter chrome) |
-| `/embed-demo` | **Local preview**: fake “client website” + bottom-right widget loading `/chat-widget` in an iframe |
-
-### Embedding on WordPress, Webflow, Shopify, etc.
-
-Yes. Any platform that allows a **custom HTML** block (or script) can host the widget:
-
-1. Deploy this app (e.g. Vercel) and note the public URL, e.g. `https://your-chatbot.vercel.app`.
-2. Add an **iframe** pointing at the widget route:
-
-```html
-<iframe
-  src="https://your-chatbot.vercel.app/chat-widget"
-  title="Chat"
-  width="400"
-  height="620"
-  style="border:0;border-radius:16px;max-width:100%;"
-  allow="clipboard-write"
-></iframe>
+```
+  upload (dashboard or CLI)                         visitor asks a question
+            │                                                 │
+            ▼                                                 ▼
+  PDF → pages → chunks → embeddings ──▶ Supabase pgvector ◀── embed question, vector search
+                                                              │
+                                                              ▼
+                                         top chunks + page numbers → OpenAI → streamed, cited answer
+                                                              │
+                                                              ▼
+                                                 question logged (matched / no match)
 ```
 
-Adjust width/height and wrap in a fixed bottom-right container if you want a floating widget (CSS on the parent site).
+1. Documents are split into chunks **per page**, embedded with `text-embedding-3-small`, and stored in Supabase with their page numbers.
+2. For each question, `/api/chat` finds the most similar chunks with the `match_document_chunks` SQL function, groups them into numbered sources, and asks the model to cite them as `[1]`, `[2]`.
+3. The answer streams to the browser with its sources attached, and the exchange is logged for the dashboard.
 
-### Who is allowed to embed? (`frame-ancestors`)
+## Tech stack
 
-`/chat-widget` sends a **`Content-Security-Policy: frame-ancestors ...`** header so only listed **origins** may iframe it (browsers block other sites).
+| Layer | Technology |
+| --- | --- |
+| Framework | [Next.js 16](https://nextjs.org) (App Router, TypeScript) |
+| AI | [Vercel AI SDK 6](https://ai-sdk.dev), OpenAI chat and embeddings |
+| Database | [Supabase](https://supabase.com) Postgres with [pgvector](https://github.com/pgvector/pgvector) |
+| PDF parsing | [pdf-parse](https://www.npmjs.com/package/pdf-parse) |
+| UI | React 19, Tailwind CSS 4, react-markdown |
+| Tests | Node's test runner, with [PGlite](https://pglite.dev) for the SQL schema |
 
-| Env | Behavior |
-|-----|----------|
-| *(unset)* | Only **`'self'`** — same deployment can iframe (e.g. `/embed-demo` on the same domain). |
-| `ALLOWED_EMBED_ORIGINS` | Comma-separated origins, e.g. `https://www.client.com,https://client.com` — those sites **plus** `'self'` may embed. |
-| `ALLOW_EMBED_ANYWHERE=true` | **`frame-ancestors *`** — any site may embed (**insecure**; local testing only). |
+## Quick start
 
-Set `ALLOWED_EMBED_ORIGINS` in `.env.local` (local) and in Vercel **Environment Variables** (production).
+### Prerequisites
 
-**Note:** This protects **who can embed the UI**. Your **API** (`/api/chat`) is separate: rate limiting, auth, and API keys are still important for production (see `SECURITY.md`).
+- Node.js 20.12 or newer (22 recommended, see `.nvmrc`)
+- An [OpenAI API key](https://platform.openai.com/api-keys)
+- A free [Supabase](https://supabase.com) project
 
----
+### 1. Install
 
-## 🗄️ Database Schema (Supabase / Postgres)
-
-```sql
-create extension if not exists vector;
-
-create table documents (
-  id uuid primary key default gen_random_uuid(),
-  title text not null,
-  slug text unique,
-  created_at timestamptz default now(),
-  meta jsonb
-);
-
-create table document_chunks (
-  id uuid primary key default gen_random_uuid(),
-  document_id uuid references documents(id) on delete cascade,
-  chunk_index int not null,
-  content text not null,
-  embedding vector(1536),
-  created_at timestamptz default now()
-);
-
-create index on document_chunks using ivfflat (embedding vector_cosine_ops);
-create index on document_chunks(document_id, chunk_index);
+```bash
+git clone https://github.com/lkmSasanga/pdf-chatbot.git
+cd pdf-chatbot
+npm install
+cp .env.example .env.local
 ```
 
-(Extra tables like `chat_logs` can be added later.)
+**Just want to look around?** Set `MOCK_MODE=true` in `.env.local`, run `npm run dev` and open <http://localhost:3000>. No keys needed.
 
----
+### 2. Set up Supabase
 
-## ⚙️ Environment Variables
+1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard).
+2. Open **SQL Editor → New query**, paste the contents of [`supabase/schema.sql`](supabase/schema.sql) and run it. Re-running it later is safe, and upgrades older databases.
+3. From **Project Settings**, copy the **Project URL** and a **secret key** (`sb_secret_...`) into `.env.local`.
 
-Create a `.env.local` file based on `.env.example`:
+### 3. Configure
 
 ```env
-# OpenAI
-OPENAI_API_KEY=
-
-# App config (some also exposed as NEXT_PUBLIC_*)
-NEXT_PUBLIC_APP_NAME="Docs AI Chat"
-CHAT_MODEL=gpt-4o-mini
-RAG_TOP_K=5
-
-# Supabase
-SUPABASE_URL=
-SUPABASE_SECRET_KEY=
-SUPABASE_PUBLISHABLE_KEY=
-
-# Simple password auth (optional)
-AUTH_PASSWORD=
+OPENAI_API_KEY=sk-...
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_...
+ADMIN_PASSWORD=choose-a-long-password
 ```
 
-Copy to `.env.local` for local dev and configure the same values in Vercel for deployment.
-
----
-
-## 🚀 Getting Started (Local)
-
-### 1. Install dependencies
-
-```bash
-npm install
-```
-
-### 2. Set environment variables
-
-```bash
-cp .env.example .env.local
-# Fill in OpenAI + Supabase values
-```
-
-### 3. Set up Supabase database
-
-Run the SQL schema from `prisma-or-sql/schema.sql` in your Supabase SQL editor to create the required tables and indexes.
-
-### 4. Run dev server
+### 4. Add a document
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open <http://localhost:3000/admin>, sign in with your `ADMIN_PASSWORD` and upload a file. To try it straight away, use the included [`examples/sample-handbook.pdf`](examples/sample-handbook.pdf), a fictional company handbook.
 
-> **Note:** Initially the app may not answer anything until at least one document is indexed.
+Then open <http://localhost:3000> and ask *"How many days a month can I work from a coworking space?"*
 
----
-
-## 📄 Indexing Documents (RAG Setup)
-
-This is what you'll run per client.
-
-### 1. Place file(s)
-
-Put client documents into a local folder (e.g. `docs/`):
-
-```text
-docs/
-  client-hr-policy.pdf
-```
-
-### 2. Run indexing script
+<details>
+<summary>Prefer the command line?</summary>
 
 ```bash
-npm run index-doc -- --path=docs/client-hr-policy.pdf --title="Client HR Policy"
+npm run index-doc -- --path examples/sample-handbook.pdf --title "Acme Handbook" --slug acme-handbook
 ```
 
-The script will:
+| Option | Description |
+| --- | --- |
+| `--path` | Path to a `.pdf`, `.txt` or `.md` file (required) |
+| `--title` | Title shown in citations (required) |
+| `--slug` | Unique ID, needed to re-index a document later |
+| `--replace` | Replace an existing document with the same slug |
 
-- Parse PDF → text
-- Chunk text
-- Create embeddings
-- Insert into `documents` and `document_chunks` tables
+The CLI has no upload size limit, which makes it the way to index large files. Put private files in `documents/`, which is git-ignored.
 
-**Usage:**
+</details>
+
+> Scanned PDFs without a text layer need OCR before they can be indexed.
+
+## Add the chat to your website
+
+Copy the snippet from the dashboard, or write it yourself:
+
+```html
+<script src="https://your-deployment.vercel.app/widget.js" data-color="#16a34a" defer></script>
+```
+
+Then allow your site to embed it:
+
+```env
+ALLOWED_EMBED_ORIGINS=https://www.example.com,https://example.com
+```
+
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `data-color` | `#16a34a` | Launcher button color |
+| `data-position` | `right` | `right` or `left` |
+| `data-title` | `Chat with us` | Button label and tooltip |
+| `data-open` | `false` | Open the chat when the page loads |
+
+The chat loads only when a visitor first opens it, so it doesn't slow down your site. You can also control it from JavaScript with `window.PdfChatbot.open()`, `.close()` and `.toggle()`. Preview everything at `/embed-demo`.
+
+If you'd rather place the chat inline, embed `/chat-widget` in an `<iframe>` directly.
+
+## Configuration
+
+All settings are environment variables. See [`.env.example`](.env.example) for the full list.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | | Required unless `MOCK_MODE=true` |
+| `SUPABASE_URL` | | Supabase project URL |
+| `SUPABASE_SECRET_KEY` | | Supabase secret key, server-only |
+| `ADMIN_PASSWORD` | | Enables the dashboard at `/admin` |
+| `AUTH_PASSWORD` | | When set, visitors need this password to chat |
+| `ALLOWED_EMBED_ORIGINS` | | Sites allowed to embed the widget |
+| `CHAT_MODEL` | `gpt-4o-mini` | OpenAI chat model |
+| `RAG_TOP_K` | `5` | Chunks retrieved per question |
+| `RAG_MATCH_THRESHOLD` | `0.3` | Minimum similarity (0–1) for a chunk to count as a match |
+| `RATE_LIMIT_MAX` | `20` | Messages per visitor per window (`0` disables) |
+| `RATE_LIMIT_WINDOW_SECONDS` | `600` | Rate limit window |
+| `LOG_CHATS` | `true` | Store questions and answers for the dashboard |
+| `MAX_UPLOAD_MB` | `4` | Dashboard upload limit (Vercel caps request bodies at about 4.5 MB) |
+| `MOCK_MODE` | `false` | Run without OpenAI or Supabase |
+| `NEXT_PUBLIC_APP_NAME` | `Docs AI Chat` | App name |
+| `NEXT_PUBLIC_ASSISTANT_NAME` | `Maya` | Assistant name |
+| `NEXT_PUBLIC_WELCOME_HEADLINE` | `How can we help?` | Empty-state headline |
+| `NEXT_PUBLIC_WELCOME_SUBTEXT` | | Empty-state supporting text |
+
+`NEXT_PUBLIC_*` values are baked in at build time, so rebuild after changing them. To change the example prompts, brand color or system prompt, edit [`lib/config.ts`](lib/config.ts).
+
+## Deploying to Vercel
+
+1. Push the repository to GitHub and [import it in Vercel](https://vercel.com/new).
+2. Add your environment variables in **Project Settings → Environment Variables**.
+3. Deploy, then open `/admin` on your deployment to upload documents.
+
+Any platform that runs Next.js on Node.js works the same way.
+
+## Privacy
+
+- Uploaded documents are sent to OpenAI to create embeddings, and the relevant passages are sent with each question. Only index documents you're allowed to share with OpenAI.
+- With `LOG_CHATS=true` (the default), questions and answers are stored in your Supabase project. Tell your visitors, for example in your privacy policy, or set `LOG_CHATS=false`.
+- Rate limiting stores a hash of each visitor's IP address, never the address itself.
+
+## Project structure
+
+```
+app/
+  admin/                 Admin dashboard
+  api/chat/              Chat endpoint: retrieval, citations, logging, rate limiting
+  api/admin/documents/   Upload, list and delete documents
+  api/auth/              Password sign-in / sign-out
+  chat-widget/           Chat page loaded inside the embed iframe
+  embed-demo/            Sample website showing the widget
+components/
+  ChatUI/                Chat window, messages, Markdown and sources
+  admin/                 Upload form and dashboard actions
+lib/
+  documents/             Text extraction, ingestion, database queries
+  rag/                   Chunking, embeddings, vector search
+  chat/                  Citations and message helpers
+  auth.ts                Visitor and admin passwords
+  rate-limit.ts          Postgres-backed rate limiting
+  config.ts              Branding and settings
+public/widget.js         Embed script (plain JavaScript, no build step)
+scripts/index-doc.ts     CLI indexer
+supabase/schema.sql      Tables, indexes, RLS and SQL functions
+tests/                   Unit tests and SQL schema tests
+```
+
+## Development
 
 ```bash
-npm run index-doc -- --path=<path-to-pdf> --title="Document Title" [--slug=optional-slug]
+npm run dev         # start the dev server
+npm run lint        # ESLint
+npm run typecheck   # TypeScript
+npm test            # unit tests + schema tests
+npm run check       # all of the above
+npm run build       # production build
 ```
 
----
+## Roadmap
 
-## 💬 Chat API (RAG + OpenAI)
+- Click a citation to open the PDF at that page
+- Answer feedback (thumbs up / down) in the dashboard
+- Import web pages and sitemaps
+- Multiple bots per deployment, each with its own documents
+- Pluggable model providers
 
-`app/api/chat/route.ts`:
+Ideas and pull requests are welcome.
 
-- Accepts messages from `useChat` (Vercel AI SDK)
-- For the latest user message:
-  - Embeds question
-  - Fetches top-K chunks from `document_chunks` via vector search
-  - Builds system + user prompt with context
-  - Streams answer back using `streamText` / `toDataStreamResponse()`
+## Contributing
 
-**System prompt** should clearly say:
-> "Answer only using provided context. If not available, say you don't know."
+Please read [CONTRIBUTING.md](CONTRIBUTING.md). For security issues, see [SECURITY.md](SECURITY.md).
 
----
+## License
 
-## 🖥️ Chat UI
-
-`app/page.tsx` + `components/ChatUI/*` should:
-
-- Use `useChat` from Vercel AI SDK
-- Show:
-  - Header with logo + app name from `APP_CONFIG`
-  - Conversation history with roles (user/assistant)
-  - Streaming response indicator
-  - Message input box
-
-**Optional:**
-
-- Empty-state headline + subtext (`welcomeHeadline` / `welcomeSubtext`, or `NEXT_PUBLIC_*` overrides)
-- Footer line under the chat input
-
----
-
-## 🎨 Branding & Configuration
-
-All client-specific branding should live in `lib/config.ts`:
-
-```typescript
-export const APP_CONFIG = {
-  appName: process.env.NEXT_PUBLIC_APP_NAME ?? 'Docs AI Chat',
-  primaryColor: '#2563eb',
-  logoUrl: '/logo-default.png',
-  welcomeHeadline: 'How can we help?',
-  welcomeSubtext: 'Responses are drawn from your uploaded materials—ask in plain language.',
-  authRequired: false, // true for Premium
-};
-```
-
-For each new client, you only need to:
-
-1. Update `APP_CONFIG` values
-2. Drop logo into `public/`
-3. Set `.env` values (OpenAI, Supabase, etc.)
-4. Re-run indexing script for their docs
-5. Deploy to Vercel
-
----
-
-## 🔐 Simple Auth (Premium)
-
-Goal: very light protection (no full auth system).
-
-- If `APP_CONFIG.authRequired === false`:
-  - Show chat directly
-- If `true`:
-  - Check browser cookie for `AUTH_PASSWORD`
-  - If missing/wrong, show password form first
-  - Store a short-lived cookie on success
-
----
-
-## 📦 Per-Client Workflow (Fiverr Orders)
-
-For a new Fiverr order:
-
-1. **Duplicate this template repo** → new project
-2. **Create `.env.local`** for that client
-3. **Place client docs** into `docs/`
-4. **Run index-doc script**
-5. **Adjust `APP_CONFIG`** (name, colors, welcome message, logo)
-6. **Deploy to:**
-   - My Vercel (Basic / Standard)
-   - Client's Vercel (Premium)
-7. **Test:**
-   - 3–5 correct questions
-   - 1–2 out-of-scope questions
-8. **Deliver:**
-   - URL (and embed snippet for Standard/Premium)
-   - Short usage notes
-   - For Premium: basic README notes for the client
-
----
-
-## 📚 Study & Improvement Backlog
-
-Things to read / iterate on while using this boilerplate.
-
-### RAG / AI
-
-- **RAG best practices:**
-  - Chunk size & overlap
-  - Handling long docs
-  - Reducing hallucinations
-- **OpenAI embedding models** (`text-embedding-3-small` vs others)
-- **Prompt engineering** for:
-  - Strictly context-only answers
-  - Citing snippets or page references (future improvement)
-
-### Vercel AI SDK
-
-- `useChat` hook options (abort, max tokens, etc.)
-- `streamText` and response streaming patterns
-- Error handling and UI feedback for slow / failed requests
-
-### Supabase / pgvector
-
-- Tuning IVFFlat index parameters
-- Efficient similarity search queries
-- Security basics (service role vs anon key usage)
-
-### Next.js & DX
-
-- App Router patterns for APIs & server components
-- Environment variable handling on Vercel
-- Basic logging/monitoring patterns for small apps
-
-### Product / UX
-
-- Better chat UI patterns (message grouping, copy button, "regenerate")
-- UX to show "This answer is based on XYZ document"
-- Simple toggle to show/hide sources/snippets
-
----
-
-## 🧠 Using Cursor AI Effectively (Personal Notes)
-
-### Use Cursor to
-
-- Implement functions from clear comments/JSDoc
-- Refactor duplicated UI into reusable components
-- Generate boilerplate (README sections, types, simple utilities)
-
-### Avoid
-
-- Letting it change many files at once without review
-- Blindly trusting queries that touch security (env vars, keys)
-
-### Good prompt examples
-
-- "Implement `scripts/index-doc.ts` according to this step-by-step description."
-- "Refactor `page.tsx` into a `ChatWindow` component under `components/ChatUI`."
-- "Improve the system prompt for strict context-only answers."
-
----
-
-## ✅ Roadmap (v1 → v2)
-
-- [x] Implement full indexing pipeline (`index-doc` script)
-- [x] Implement RAG query helper & chat API
-- [x] Build minimal chat UI with streaming
-- [x] Add `APP_CONFIG` branding & logo support
-- [x] Add simple password auth flag
-- [ ] Polish mobile layout & basic styles
-- [ ] Add a small `chat_logs` table and log each question (optional)
-- [ ] Write a clean client-facing README template to ship with Premium
-
----
-
-This repo is meant to be my reusable engine for "chat with your docs" projects. As I gain more Fiverr clients and learn what they ask for, I'll update this README and the boilerplate accordingly.
+[MIT](LICENSE) © [Malindu Sasanga](https://www.malindusasanga.com)
