@@ -1,171 +1,101 @@
-#!/usr/bin/env node
-
 /**
- * CLI script to index a PDF document into Supabase.
- * 
+ * Indexes a document into Supabase from the command line.
+ * (You can also upload documents from the admin dashboard at /admin.)
+ *
  * Usage:
- *   npm run index-doc -- --path=./documents/example.pdf --title="Example Document"
- *   npm run index-doc -- --path=./documents/example.pdf --title="Example Document" --slug=example-doc
- * 
- * Or with tsx:
- *   npx tsx scripts/index-doc.ts --path=./documents/example.pdf --title="Example Document"
+ *   npm run index-doc -- --path ./documents/handbook.pdf --title "Employee Handbook"
+ *   npm run index-doc -- --path ./documents/handbook.pdf --title "Employee Handbook" --slug handbook --replace
+ *
+ * Options:
+ *   --path     Path to a .pdf, .txt or .md file (required)
+ *   --title    Human-readable title, shown in citations (required)
+ *   --slug     Unique identifier, lets you re-index the same document later
+ *   --replace  If a document with this slug exists, replace it
  */
 
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
-import { parsePdf } from '../lib/pdf/parsePdf';
-import { splitTextIntoChunks } from '../lib/rag/chunking';
-import { embedTexts } from '../lib/rag/embeddings';
-import { supabaseAdmin } from '../lib/supabase';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { IngestError, ingestDocument } from '../lib/documents/ingest';
+import { isSupportedFile, SUPPORTED_EXTENSIONS } from '../lib/documents/extract';
 
-interface CliArgs {
-  path?: string;
-  title?: string;
-  slug?: string;
+const USAGE =
+  'Usage: npm run index-doc -- --path <file> --title "Document title" [--slug <slug>] [--replace]';
+
+/** Loads .env.local then .env, like Next.js does. Existing variables win. */
+function loadEnv(): void {
+  for (const file of ['.env.local', '.env']) {
+    if (existsSync(file)) {
+      process.loadEnvFile(file);
+    }
+  }
 }
 
-/**
- * Parses command line arguments.
- */
-function parseArgs(): CliArgs {
-  const args: CliArgs = {};
-  
-  process.argv.slice(2).forEach(arg => {
-    if (arg.startsWith('--path=')) {
-      args.path = arg.split('=')[1];
-    } else if (arg.startsWith('--title=')) {
-      args.title = arg.split('=')[1];
-    } else if (arg.startsWith('--slug=')) {
-      args.slug = arg.split('=')[1];
-    }
+function fail(message: string): never {
+  console.error(`❌ ${message}`);
+  process.exit(1);
+}
+
+function readOptions() {
+  const { values } = parseArgs({
+    options: {
+      path: { type: 'string' },
+      title: { type: 'string' },
+      slug: { type: 'string' },
+      replace: { type: 'boolean', default: false },
+    },
+    strict: true,
   });
 
-  return args;
+  if (!values.path) fail(`--path is required.\n${USAGE}`);
+  if (!values.title) fail(`--title is required.\n${USAGE}`);
+  if (values.replace && !values.slug) fail('--replace requires --slug.');
+
+  return { path: values.path, title: values.title, slug: values.slug ?? null, replace: values.replace ?? false };
 }
 
-/**
- * Main indexing function.
- */
-async function indexDocument() {
-  const args = parseArgs();
-  const isMockMode = process.env.MOCK_MODE === 'true';
-
-  // Validate required arguments
-  if (!args.path) {
-    console.error('❌ Error: --path is required');
-    console.log('Usage: npm run index-doc -- --path=./file.pdf --title="Document Title"');
-    process.exit(1);
+function checkEnv(mockMode: boolean): void {
+  const missing: string[] = [];
+  if (!mockMode && !process.env.OPENAI_API_KEY) missing.push('OPENAI_API_KEY');
+  if (!process.env.SUPABASE_URL) missing.push('SUPABASE_URL');
+  if (!process.env.SUPABASE_SECRET_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    missing.push('SUPABASE_SECRET_KEY');
   }
-
-  if (!args.title) {
-    console.error('❌ Error: --title is required');
-    console.log('Usage: npm run index-doc -- --path=./file.pdf --title="Document Title"');
-    process.exit(1);
-  }
-
-  // Validate environment variables
-  if (!isMockMode && !process.env.OPENAI_API_KEY) {
-    console.error('❌ Error: OPENAI_API_KEY environment variable is not set');
-    process.exit(1);
-  }
-
-  // Check for Supabase URL
-  if (!process.env.SUPABASE_URL) {
-    console.error('❌ Error: SUPABASE_URL environment variable is not set');
-    console.error('Find it in: Supabase Dashboard > Settings > API > Project URL');
-    process.exit(1);
-  }
-
-  // Check for secret key (supports both new and legacy names)
-  const hasSecretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!hasSecretKey) {
-    console.error('❌ Error: Supabase secret key is not set');
-    console.error('Required: SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY)');
-    console.error('Find it in: Supabase Dashboard > Settings > API > "Publishable and secret API keys" > Secret key');
-    console.error('');
-    console.error('Note: Supabase now uses "publishable" and "secret" keys instead of legacy "anon" and "service_role" keys.');
-    process.exit(1);
-  }
-
-  try {
-    if (isMockMode) {
-      console.log('🧪 MOCK_MODE enabled: using deterministic mock embeddings');
-    }
-
-    console.log('📄 Reading PDF file...');
-    const filePath = resolve(process.cwd(), args.path);
-    const pdfBuffer = readFileSync(filePath);
-    console.log(`✅ Read ${pdfBuffer.length} bytes from ${filePath}`);
-
-    console.log('🔍 Parsing PDF...');
-    const text = await parsePdf(pdfBuffer);
-    console.log(`✅ Extracted ${text.length} characters of text`);
-
-    if (text.trim().length === 0) {
-      console.error('❌ Error: PDF appears to be empty or contains no extractable text');
-      process.exit(1);
-    }
-
-    console.log('✂️  Chunking text...');
-    const chunks = splitTextIntoChunks(text);
-    console.log(`✅ Created ${chunks.length} chunks`);
-
-    if (chunks.length === 0) {
-      console.error('❌ Error: No chunks created from text');
-      process.exit(1);
-    }
-
-    console.log('🧮 Creating embeddings...');
-    const embeddings = await embedTexts(chunks);
-    console.log(`✅ Created ${embeddings.length} embeddings`);
-
-    console.log('💾 Saving to Supabase...');
-    
-    // Insert document record
-    const { data: document, error: docError } = await supabaseAdmin
-      .from('documents')
-      .insert({
-        title: args.title,
-        slug: args.slug || null,
-      })
-      .select()
-      .single();
-
-    if (docError) {
-      throw new Error(`Failed to insert document: ${docError.message}`);
-    }
-
-    console.log(`✅ Created document record: ${document.id}`);
-
-    // Insert chunks with embeddings
-    const chunksToInsert = chunks.map((content, index) => ({
-      document_id: document.id,
-      chunk_index: index,
-      content,
-      embedding: embeddings[index],
-    }));
-
-    const { error: chunksError } = await supabaseAdmin
-      .from('document_chunks')
-      .insert(chunksToInsert);
-
-    if (chunksError) {
-      throw new Error(`Failed to insert chunks: ${chunksError.message}`);
-    }
-
-    console.log(`✅ Inserted ${chunksToInsert.length} chunks`);
-    console.log('\n🎉 Document indexed successfully!');
-    console.log(`   Document ID: ${document.id}`);
-    console.log(`   Title: ${args.title}`);
-    console.log(`   Chunks: ${chunks.length}`);
-    
-  } catch (error) {
-    console.error('❌ Error indexing document:');
-    console.error(error instanceof Error ? error.message : error);
-    process.exit(1);
+  if (missing.length > 0) {
+    fail(`Missing environment variables: ${missing.join(', ')}. See .env.example.`);
   }
 }
 
-// Run the script
-indexDocument();
+async function main(): Promise<void> {
+  loadEnv();
+  const options = readOptions();
+  const mockMode = process.env.MOCK_MODE === 'true';
+  checkEnv(mockMode);
 
+  const filePath = resolve(process.cwd(), options.path);
+  if (!existsSync(filePath)) fail(`File not found: ${filePath}`);
+  if (!isSupportedFile(filePath)) fail(`Unsupported file type. Use ${SUPPORTED_EXTENSIONS.join(', ')}.`);
+  if (mockMode) {
+    console.log('🧪 MOCK_MODE is on: using fake embeddings (retrieval quality will be meaningless).');
+  }
+
+  const result = await ingestDocument({
+    data: readFileSync(filePath),
+    fileName: basename(filePath),
+    title: options.title,
+    slug: options.slug,
+    replace: options.replace,
+    onProgress: (message) => console.log(`   ${message}`),
+  });
+
+  console.log(
+    `\n🎉 ${result.replaced ? 'Re-indexed' : 'Indexed'} "${options.title}" ` +
+      `(${result.pages} pages, ${result.chunks} chunks, id ${result.documentId})`
+  );
+}
+
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(error instanceof IngestError ? `❌ ${message}` : `❌ Indexing failed: ${message}`);
+  process.exit(1);
+});

@@ -1,156 +1,193 @@
-import { streamText } from 'ai';
-import type { UIMessage } from 'ai';
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  streamText,
+  type UIMessage,
+} from 'ai';
 import { openai } from '@ai-sdk/openai';
-import { getRelevantChunks } from '@/lib/rag/query';
+import { after } from 'next/server';
+import { isAuthenticated } from '@/lib/auth';
+import { getMessageText } from '@/lib/chat/message-text';
+import { buildContext, buildSources, SOURCE_METADATA_KEY, type Source } from '@/lib/chat/sources';
 import { APP_CONFIG, CHAT_CONFIG, FEATURE_FLAGS } from '@/lib/config';
+import { insertChatLog } from '@/lib/documents/repository';
+import { jsonError } from '@/lib/http';
 import { createMockChatUIMessageResponse } from '@/lib/mock-chat-ui';
+import { checkRateLimit, getClientIp, rateLimitKey } from '@/lib/rate-limit';
+import { getRelevantChunks, type RetrievedChunk } from '@/lib/rag/query';
 
-export const maxDuration = 30; // Vercel timeout limit
+export const runtime = 'nodejs';
+export const maxDuration = 30;
+
+const ROLES = new Set(['user', 'assistant']);
+
+function isUIMessage(value: unknown): value is UIMessage {
+  if (typeof value !== 'object' || value === null) return false;
+  const message = value as Partial<UIMessage>;
+  return (
+    typeof message.id === 'string' &&
+    typeof message.role === 'string' &&
+    ROLES.has(message.role) &&
+    Array.isArray(message.parts)
+  );
+}
 
 /**
  * POST /api/chat
- * 
- * Chat endpoint that uses RAG to answer questions based on indexed documents.
- * Uses Vercel AI SDK for streaming responses.
+ *
+ * Receives the conversation from `useChat`, retrieves relevant document chunks
+ * for the latest question and streams back a cited answer grounded in them.
  */
 export async function POST(req: Request) {
-  const isMockMode = FEATURE_FLAGS.mockMode;
+  if (!(await isAuthenticated())) {
+    return jsonError(401, 'Unauthorized', 'Please sign in to use the chat.');
+  }
 
-  // Check for OpenAI API key early
-  if (!isMockMode && !process.env.OPENAI_API_KEY) {
-    return new Response(
-      JSON.stringify({ 
-        error: 'OpenAI API key is not configured',
-        message: 'Please add OPENAI_API_KEY to your .env.local file. See OPENAI_API_SETUP.md for instructions.'
-      }),
-      { 
-        status: 500, 
-        headers: { 'Content-Type': 'application/json' } 
-      }
+  let body: { messages?: unknown; source?: unknown };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return jsonError(400, 'Invalid request', 'Request body must be valid JSON.');
+  }
+
+  const messages = body?.messages;
+  if (!Array.isArray(messages) || messages.length === 0 || !messages.every(isUIMessage)) {
+    return jsonError(400, 'Invalid request', 'Expected a non-empty "messages" array.');
+  }
+
+  const latest = messages[messages.length - 1];
+  if (latest.role !== 'user') {
+    return jsonError(400, 'Invalid request', 'The last message must be from the user.');
+  }
+
+  const question = getMessageText(latest).trim();
+  if (!question) {
+    return jsonError(400, 'Invalid request', 'Message text is required.');
+  }
+  if (question.length > CHAT_CONFIG.maxQuestionLength) {
+    return jsonError(
+      413,
+      'Message too long',
+      `Please keep messages under ${CHAT_CONFIG.maxQuestionLength} characters.`
     );
   }
 
+  if (FEATURE_FLAGS.mockMode) {
+    return createMockChatUIMessageResponse(messages, question, APP_CONFIG.assistantName);
+  }
+
+  if (!process.env.OPENAI_API_KEY) {
+    return jsonError(
+      500,
+      'Server misconfigured',
+      'OPENAI_API_KEY is not set. Add it to your environment or enable MOCK_MODE.'
+    );
+  }
+
+  const allowed = await checkRateLimit(
+    rateLimitKey('chat', getClientIp(req.headers)),
+    CHAT_CONFIG.rateLimit
+  );
+  if (!allowed) {
+    return jsonError(429, 'Too many requests', 'You are sending messages too quickly. Please wait a few minutes.');
+  }
+
+  let chunks: RetrievedChunk[] = [];
   try {
-    const body = await req.json();
-    const messages = body.messages || body;
-
-    if (!messages || !Array.isArray(messages) || messages.length === 0) {
-      return new Response(
-        JSON.stringify({ error: 'Messages array is required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Get the latest user message
-    const latestMessage = messages[messages.length - 1];
-    
-    if (latestMessage.role !== 'user') {
-      return new Response(
-        JSON.stringify({ error: 'Last message must be from user' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Handle different message content formats
-    let userQuestion: string;
-    if (typeof latestMessage.content === 'string') {
-      userQuestion = latestMessage.content;
-    } else if (Array.isArray(latestMessage.parts)) {
-      // UIMessage v5 format: message.parts
-      userQuestion = latestMessage.parts
-        .map((part: { type?: string; text?: string }) => {
-          if (part?.type === 'text' && part.text) return part.text;
-          return '';
-        })
-        .join('');
-    } else if (Array.isArray(latestMessage.content)) {
-      // Extract text from content array
-      userQuestion = latestMessage.content
-        .map((part: { type?: string; text?: string } | string) => {
-          if (typeof part === 'string') return part;
-          if (part?.text) return part.text;
-          if (part?.type === 'text' && part.text) return part.text;
-          return '';
-        })
-        .join('');
-    } else if (latestMessage.text) {
-      // Handle text property
-      userQuestion = latestMessage.text;
-    } else {
-      userQuestion = '';
-    }
-
-    if (!userQuestion || userQuestion.trim() === '') {
-      return new Response(
-        JSON.stringify({ error: 'User message content is required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    /**
-     * MOCK_MODE: no OpenAI chat, no Supabase/RAG — returns a UI message stream
-     * compatible with useChat + DefaultChatTransport (plain text breaks the client).
-     */
-    if (isMockMode) {
-      return createMockChatUIMessageResponse(
-        messages,
-        userQuestion.trim(),
-        APP_CONFIG.assistantName
-      );
-    }
-
-    // Retrieve relevant chunks using RAG (production / full stack)
-    let relevantChunks: string[] = [];
-    try {
-      relevantChunks = await getRelevantChunks(userQuestion, CHAT_CONFIG.ragTopK);
-    } catch (error) {
-      console.error('Error retrieving relevant chunks:', error);
-      relevantChunks = [];
-    }
-
-    const context = relevantChunks.length > 0
-      ? relevantChunks.join('\n\n---\n\n')
-      : 'No relevant context found in the documents.';
-
-    const systemPrompt = CHAT_CONFIG.systemPrompt.replace('{context}', context);
-
-    // Prepare messages for OpenAI
-    // We'll use the system prompt and the conversation history
-    const chatMessages = [
-      {
-        role: 'system' as const,
-        content: systemPrompt,
-      },
-      ...messages.slice(0, -1), // All messages except the last one
-      {
-        role: 'user' as const,
-        content: userQuestion,
-      },
-    ];
-
-    // Stream the response using Vercel AI SDK
-    const result = await streamText({
-      model: openai(CHAT_CONFIG.model),
-      messages: chatMessages,
-      temperature: 0.7,
-    });
-
-    // UI message stream — required for useChat + DefaultChatTransport (AI SDK v5)
-    return result.toUIMessageStreamResponse({
-      originalMessages: messages as UIMessage[],
+    chunks = await getRelevantChunks(question, {
+      limit: CHAT_CONFIG.ragTopK,
+      threshold: CHAT_CONFIG.matchThreshold,
     });
   } catch (error) {
-    console.error('Error in chat API:', error);
-    return new Response(
-      JSON.stringify({ 
-        error: 'Internal server error',
-        message: error instanceof Error ? error.message : 'Unknown error'
-      }),
-      { 
-        status: 500, 
-        headers: { 'Content-Type': 'application/json' } 
-      }
-    );
+    // Answer without context rather than failing; the prompt tells the model to say so.
+    console.error('[api/chat] Retrieval failed:', error);
   }
+
+  const sources = buildSources(chunks);
+  const logChat = createChatLogger({
+    question,
+    matchedChunks: chunks.length,
+    topSimilarity: chunks[0]?.similarity ?? null,
+    source: body.source === 'widget' ? 'widget' : 'web',
+  });
+
+  const modelMessages = await convertToModelMessages(messages.slice(-CHAT_CONFIG.maxHistoryMessages));
+
+  const stream = createUIMessageStream({
+    originalMessages: messages,
+    execute: ({ writer }) => {
+      writer.write({ type: 'start' });
+      for (const part of toSourceParts(sources)) {
+        writer.write(part);
+      }
+
+      const result = streamText({
+        // Chat Completions API: also works with OpenAI-compatible servers via OPENAI_BASE_URL.
+        model: openai.chat(CHAT_CONFIG.model),
+        system: CHAT_CONFIG.systemPrompt.replace('{context}', buildContext(sources)),
+        messages: modelMessages,
+        temperature: CHAT_CONFIG.temperature,
+        onFinish: ({ text }) => logChat(text),
+        onAbort: () => logChat(null),
+        onError: () => logChat(null),
+      });
+
+      writer.merge(result.toUIMessageStream({ sendStart: false }));
+    },
+    onError: (error) => {
+      console.error('[api/chat] Generation failed:', error);
+      return 'Sorry, something went wrong while generating the answer. Please try again.';
+    },
+  });
+
+  return createUIMessageStreamResponse({ stream });
 }
 
+function toSourceParts(sources: Source[]) {
+  return sources.map((source) => ({
+    type: 'source-document' as const,
+    sourceId: String(source.index),
+    mediaType: 'text/plain',
+    title: source.documentTitle,
+    providerMetadata: {
+      [SOURCE_METADATA_KEY]: {
+        index: source.index,
+        documentTitle: source.documentTitle,
+        pageNumber: source.pageNumber,
+        snippet: source.snippet,
+      },
+    },
+  }));
+}
+
+/**
+ * Returns a function that stores the exchange once the answer is complete.
+ * `after()` keeps the serverless function alive until the write has finished.
+ */
+function createChatLogger(entry: {
+  question: string;
+  matchedChunks: number;
+  topSimilarity: number | null;
+  source: 'web' | 'widget';
+}): (answer: string | null) => void {
+  if (!CHAT_CONFIG.logChats) {
+    return () => {};
+  }
+
+  let resolveDone: () => void = () => {};
+  const done = new Promise<void>((resolve) => {
+    resolveDone = resolve;
+  });
+  // Never keep the function alive for more than a few seconds waiting on a log.
+  after(Promise.race([done, new Promise<void>((resolve) => setTimeout(resolve, 10_000))]));
+
+  let logged = false;
+  return (answer) => {
+    if (logged) return;
+    logged = true;
+    insertChatLog({ ...entry, answer })
+      .catch((error: unknown) => console.error('[api/chat] Could not save chat log:', error))
+      .finally(resolveDone);
+  };
+}

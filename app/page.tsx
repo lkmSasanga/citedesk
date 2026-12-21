@@ -1,17 +1,10 @@
 import { ChatWindow } from '@/components/ChatUI/ChatWindow';
-import { AuthGuard } from '@/components/ui/AuthGuard';
+import { PasswordForm } from '@/components/ui/PasswordForm';
 import { isAuthenticated } from '@/lib/auth';
-import { APP_CONFIG } from '@/lib/config';
 
 export default async function Home() {
-  // Check authentication if required
-  if (APP_CONFIG.authRequired) {
-    const authenticated = await isAuthenticated();
-    
-    if (!authenticated) {
-      return <AuthGuard />;
-    }
+  if (!(await isAuthenticated())) {
+    return <PasswordForm />;
   }
-
   return <ChatWindow />;
 }
