@@ -1,155 +1,152 @@
 /**
- * Chunking utilities for splitting text into manageable pieces for RAG.
- * 
+ * Splits document text into overlapping chunks for embedding.
+ *
  * Strategy:
- * - Split on paragraphs first
- * - Merge into 800-1200 character chunks
- * - Add 100-200 character overlap between chunks
+ * 1. Normalise whitespace and split on blank lines (paragraphs).
+ * 2. Break any paragraph longer than `chunkSize` at sentence or word boundaries.
+ * 3. Greedily pack the pieces into chunks of up to roughly `chunkSize` characters,
+ *    starting each new chunk with the tail of the previous one (`chunkOverlap`).
+ * 4. Merge a too-small final chunk into the previous one so no text is lost.
  */
 
-const DEFAULT_CHUNK_SIZE = 1000; // Target chunk size in characters
-const DEFAULT_CHUNK_OVERLAP = 150; // Overlap between chunks in characters
-const MIN_CHUNK_SIZE = 200; // Minimum chunk size to avoid tiny fragments
-
 export interface ChunkingOptions {
+  /** Target chunk size in characters. Default: 1000. */
   chunkSize?: number;
+  /** Characters carried over from the previous chunk. Default: 150. */
   chunkOverlap?: number;
+  /** Chunks shorter than this are merged into their neighbour. Default: 200. */
   minChunkSize?: number;
 }
 
-/**
- * Splits text into chunks with overlap for better context preservation.
- * 
- * @param text - The text to chunk
- * @param options - Chunking configuration options
- * @returns Array of text chunks
- */
-export function splitTextIntoChunks(
-  text: string,
-  options: ChunkingOptions = {}
-): string[] {
-  const chunkSize = options.chunkSize ?? DEFAULT_CHUNK_SIZE;
-  const chunkOverlap = options.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP;
-  const minChunkSize = options.minChunkSize ?? MIN_CHUNK_SIZE;
+const DEFAULTS = {
+  chunkSize: 1000,
+  chunkOverlap: 150,
+  minChunkSize: 200,
+} as const;
 
-  // First, split by paragraphs (double newlines)
-  const paragraphs = text.split(/\n\s*\n/).filter(p => p.trim().length > 0);
+/** Normalises line endings and collapses noisy whitespace from PDF extraction. */
+export function normalizeText(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export function splitTextIntoChunks(text: string, options: ChunkingOptions = {}): string[] {
+  const chunkSize = options.chunkSize ?? DEFAULTS.chunkSize;
+  const chunkOverlap = options.chunkOverlap ?? DEFAULTS.chunkOverlap;
+  const minChunkSize = options.minChunkSize ?? DEFAULTS.minChunkSize;
+
+  if (chunkSize <= 0) throw new Error('chunkSize must be greater than 0');
+  if (chunkOverlap < 0 || chunkOverlap >= chunkSize) {
+    throw new Error('chunkOverlap must be between 0 and chunkSize');
+  }
+
+  const normalized = normalizeText(text);
+  if (!normalized) {
+    return [];
+  }
+
+  const pieces = normalized
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean)
+    .flatMap((paragraph) => splitLongText(paragraph, chunkSize));
 
   const chunks: string[] = [];
-  let currentChunk = '';
+  let current = '';
 
-  for (const paragraph of paragraphs) {
-    const trimmedParagraph = paragraph.trim();
-
-    // If adding this paragraph would exceed chunk size, finalize current chunk
-    if (currentChunk.length > 0 && 
-        currentChunk.length + trimmedParagraph.length + 1 > chunkSize) {
-      chunks.push(currentChunk.trim());
-      
-      // Start new chunk with overlap from previous chunk
-      const overlapText = getOverlapText(currentChunk, chunkOverlap);
-      currentChunk = overlapText + '\n\n' + trimmedParagraph;
+  for (const piece of pieces) {
+    if (!current) {
+      current = piece;
+    } else if (current.length + 2 + piece.length <= chunkSize) {
+      current = `${current}\n\n${piece}`;
     } else {
-      // Add paragraph to current chunk
-      if (currentChunk.length > 0) {
-        currentChunk += '\n\n' + trimmedParagraph;
-      } else {
-        currentChunk = trimmedParagraph;
-      }
-    }
-
-    // If a single paragraph is larger than chunk size, split it further
-    if (currentChunk.length > chunkSize) {
-      const largeChunks = splitLargeText(currentChunk, chunkSize, chunkOverlap, minChunkSize);
-      // Remove the last chunk as it will be the start of the next iteration
-      const lastChunk = largeChunks.pop();
-      chunks.push(...largeChunks);
-      currentChunk = lastChunk || '';
+      chunks.push(current);
+      const overlap = getOverlapText(current, chunkOverlap);
+      current = overlap ? `${overlap}\n\n${piece}` : piece;
     }
   }
 
-  // Add the last chunk if it exists and meets minimum size
-  if (currentChunk.trim().length >= minChunkSize) {
-    chunks.push(currentChunk.trim());
-  }
-
-  return chunks.filter(chunk => chunk.length >= minChunkSize);
-}
-
-/**
- * Extracts overlap text from the end of a chunk.
- * 
- * @param text - The text to extract overlap from
- * @param overlapSize - Number of characters to extract
- * @returns Overlap text (last N characters, trying to break at word boundaries)
- */
-function getOverlapText(text: string, overlapSize: number): string {
-  if (text.length <= overlapSize) {
-    return text;
-  }
-
-  // Try to break at a word boundary
-  const startIndex = Math.max(0, text.length - overlapSize);
-  const substring = text.substring(startIndex);
-  
-  // Find the first word boundary (space or newline)
-  const firstBoundary = substring.search(/\s/);
-  if (firstBoundary > 0 && firstBoundary < overlapSize / 2) {
-    return substring.substring(firstBoundary + 1);
-  }
-
-  return substring;
-}
-
-/**
- * Splits large text that doesn't have natural paragraph breaks.
- * 
- * @param text - The text to split
- * @param chunkSize - Target chunk size
- * @param chunkOverlap - Overlap size
- * @param minChunkSize - Minimum chunk size
- * @returns Array of chunks
- */
-function splitLargeText(
-  text: string,
-  chunkSize: number,
-  chunkOverlap: number,
-  minChunkSize: number
-): string[] {
-  const chunks: string[] = [];
-  let startIndex = 0;
-
-  while (startIndex < text.length) {
-    let endIndex = Math.min(startIndex + chunkSize, text.length);
-
-    // Try to break at sentence boundary (period, exclamation, question mark)
-    if (endIndex < text.length) {
-      const sentenceEnd = text.substring(startIndex, endIndex).lastIndexOf(/[.!?]\s/.source);
-      if (sentenceEnd > chunkSize * 0.5) {
-        endIndex = startIndex + sentenceEnd + 1;
-      } else {
-        // Fall back to word boundary
-        const wordEnd = text.substring(startIndex, endIndex).lastIndexOf(/\s/.source);
-        if (wordEnd > chunkSize * 0.5) {
-          endIndex = startIndex + wordEnd + 1;
-        }
-      }
-    }
-
-    const chunk = text.substring(startIndex, endIndex).trim();
-    if (chunk.length >= minChunkSize) {
-      chunks.push(chunk);
-    }
-
-    // Move start index back by overlap amount
-    startIndex = Math.max(startIndex + 1, endIndex - chunkOverlap);
-    
-    // Prevent infinite loop
-    if (startIndex >= endIndex) {
-      startIndex = endIndex;
+  if (current) {
+    const last = chunks[chunks.length - 1];
+    if (current.length < minChunkSize && last !== undefined) {
+      chunks[chunks.length - 1] = `${last}\n\n${current}`;
+    } else {
+      chunks.push(current);
     }
   }
 
   return chunks;
 }
 
+/** Returns the last `size` characters of `text`, starting at a word boundary. */
+export function getOverlapText(text: string, size: number): string {
+  if (size <= 0) return '';
+  if (text.length <= size) return text;
+
+  const tail = text.slice(text.length - size);
+  const boundary = tail.search(/\s/);
+  if (boundary >= 0 && boundary < size / 2) {
+    return tail.slice(boundary + 1).trim();
+  }
+  return tail.trim();
+}
+
+/**
+ * Splits text longer than `maxLength` into pieces no longer than `maxLength`,
+ * preferring sentence boundaries, then word boundaries, then a hard cut.
+ */
+export function splitLongText(text: string, maxLength: number): string[] {
+  const pieces: string[] = [];
+  let remaining = text.trim();
+
+  while (remaining.length > maxLength) {
+    const window = remaining.slice(0, maxLength);
+    const cut =
+      lastMatchEnd(window, /[.!?]["')\]]?\s/g, maxLength * 0.5) ??
+      lastMatchEnd(window, /\s/g, maxLength * 0.5) ??
+      maxLength;
+
+    pieces.push(remaining.slice(0, cut).trim());
+    remaining = remaining.slice(cut).trim();
+  }
+
+  if (remaining) {
+    pieces.push(remaining);
+  }
+  return pieces;
+}
+
+/** End index of the last regex match in `text`, if it lies after `minIndex`. */
+function lastMatchEnd(text: string, pattern: RegExp, minIndex: number): number | null {
+  let result: number | null = null;
+  for (const match of text.matchAll(pattern)) {
+    const end = match.index + match[0].length;
+    if (end > minIndex) {
+      result = end;
+    }
+  }
+  return result;
+}
+
+export interface PageChunk {
+  content: string;
+  /** Page the chunk came from, used for citations. */
+  pageNumber: number;
+}
+
+/**
+ * Chunks each page separately so every chunk can be cited by page number.
+ * Pages without text (e.g. images) are skipped.
+ */
+export function chunkPages(
+  pages: ReadonlyArray<{ pageNumber: number; text: string }>,
+  options: ChunkingOptions = {}
+): PageChunk[] {
+  return pages.flatMap((page) =>
+    splitTextIntoChunks(page.text, options).map((content) => ({ content, pageNumber: page.pageNumber }))
+  );
+}

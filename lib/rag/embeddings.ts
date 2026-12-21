@@ -1,105 +1,86 @@
 import OpenAI from 'openai';
 
-const EMBEDDING_DIMENSION = 1536;
+/** OpenAI embedding model. Its dimension must match `vector(1536)` in the schema. */
+export const EMBEDDING_MODEL = 'text-embedding-3-small';
+export const EMBEDDING_DIMENSION = 1536;
 
-function isMockModeEnabled(): boolean {
+/** Inputs per embeddings request (OpenAI allows up to 2048). */
+const BATCH_SIZE = 100;
+
+let client: OpenAI | null = null;
+
+function isMockMode(): boolean {
   return process.env.MOCK_MODE === 'true';
 }
 
+function getOpenAIClient(): OpenAI {
+  if (!client) {
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      throw new Error('OPENAI_API_KEY is not set');
+    }
+    client = new OpenAI({ apiKey });
+  }
+  return client;
+}
+
 /**
- * Deterministic mock embedding for local testing without OpenAI.
- * Produces a stable 1536-dim vector from input text.
+ * Deterministic fake embedding used in MOCK_MODE, so indexing and retrieval can
+ * be exercised without an OpenAI key. Identical text gives identical vectors.
  */
-function createMockEmbedding(text: string): number[] {
+export function createMockEmbedding(text: string): number[] {
   const vector = new Array<number>(EMBEDDING_DIMENSION);
   let seed = 2166136261;
 
   for (let i = 0; i < text.length; i++) {
     seed ^= text.charCodeAt(i);
-    seed = Math.imul(seed, 16777619);
-    seed >>>= 0;
+    seed = Math.imul(seed, 16777619) >>> 0;
   }
 
   for (let i = 0; i < EMBEDDING_DIMENSION; i++) {
     seed ^= i + 1;
-    seed = Math.imul(seed, 1103515245) + 12345;
-    seed >>>= 0;
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
     vector[i] = (seed / 0xffffffff) * 2 - 1;
   }
 
   return vector;
 }
 
-/**
- * Creates an OpenAI client instance.
- * Uses the API key from environment variables.
- */
-function getOpenAIClient(): OpenAI {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new Error('OPENAI_API_KEY environment variable is not set');
-  }
-  return new OpenAI({ apiKey });
-}
-
-/**
- * Creates embeddings for a single text using OpenAI's text-embedding-3-small model.
- * 
- * @param text - The text to embed
- * @returns Promise resolving to the embedding vector (1536 dimensions)
- */
+/** Embeds a single text. */
 export async function createEmbedding(text: string): Promise<number[]> {
-  if (isMockModeEnabled()) {
-    return createMockEmbedding(text);
-  }
-
-  const openai = getOpenAIClient();
-  
-  try {
-    const response = await openai.embeddings.create({
-      model: 'text-embedding-3-small',
-      input: text,
-    });
-
-    return response.data[0].embedding;
-  } catch (error) {
-    throw new Error(
-      `Failed to create embedding: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
-  }
+  const [embedding] = await embedTexts([text]);
+  return embedding;
 }
 
-/**
- * Creates embeddings for multiple texts in batch.
- * More efficient than calling createEmbedding multiple times.
- * 
- * @param texts - Array of texts to embed
- * @returns Promise resolving to an array of embedding vectors
- */
+/** Embeds many texts, batching requests and preserving input order. */
 export async function embedTexts(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) {
     return [];
   }
 
-  if (isMockModeEnabled()) {
-    return texts.map((text) => createMockEmbedding(text));
+  if (isMockMode()) {
+    return texts.map(createMockEmbedding);
   }
 
   const openai = getOpenAIClient();
+  const results: number[][] = [];
 
-  try {
-    const response = await openai.embeddings.create({
-      model: 'text-embedding-3-small',
-      input: texts,
-    });
-
-    // Sort by index to maintain order (OpenAI may return in different order)
-    const sortedData = response.data.sort((a, b) => a.index - b.index);
-    return sortedData.map(item => item.embedding);
-  } catch (error) {
-    throw new Error(
-      `Failed to create embeddings: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+  for (let start = 0; start < texts.length; start += BATCH_SIZE) {
+    const batch = texts.slice(start, start + BATCH_SIZE);
+    try {
+      const response = await openai.embeddings.create({
+        model: EMBEDDING_MODEL,
+        input: batch,
+        // Explicit floats keep OpenAI-compatible servers working too.
+        encoding_format: 'float',
+      });
+      const ordered = [...response.data].sort((a, b) => a.index - b.index);
+      results.push(...ordered.map((item) => item.embedding));
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to create embeddings: ${reason}`);
+    }
   }
-}
 
+  return results;
+}

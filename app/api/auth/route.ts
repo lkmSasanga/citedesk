@@ -1,43 +1,35 @@
-import { NextResponse } from 'next/server';
-import { authenticate } from '@/lib/auth';
-import { APP_CONFIG } from '@/lib/config';
+import { authenticate, logout, type AuthScope } from '@/lib/auth';
+import { jsonError } from '@/lib/http';
 
-/**
- * POST /api/auth
- * 
- * Authenticates user with password and sets auth cookie.
- */
-export async function POST(req: Request) {
-  if (!APP_CONFIG.authRequired) {
-    return NextResponse.json({ success: true });
-  }
+export const runtime = 'nodejs';
 
-  try {
-    const { password } = await req.json();
-
-    if (!password || typeof password !== 'string') {
-      return NextResponse.json(
-        { error: 'Password is required' },
-        { status: 400 }
-      );
-    }
-
-    const success = await authenticate(password);
-
-    if (success) {
-      return NextResponse.json({ success: true });
-    } else {
-      return NextResponse.json(
-        { error: 'Invalid password' },
-        { status: 401 }
-      );
-    }
-  } catch (error) {
-    console.error('Auth error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
-  }
+function parseScope(value: unknown): AuthScope {
+  return value === 'admin' ? 'admin' : 'chat';
 }
 
+/** POST /api/auth — verifies a password and sets the auth cookie for `scope`. */
+export async function POST(req: Request) {
+  let body: { password?: unknown; scope?: unknown };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return jsonError(400, 'Invalid request body');
+  }
+
+  const { password } = body;
+  if (typeof password !== 'string' || password.length === 0 || password.length > 256) {
+    return jsonError(400, 'Password is required');
+  }
+
+  if (!(await authenticate(password, parseScope(body.scope)))) {
+    return jsonError(401, 'Invalid password');
+  }
+
+  return Response.json({ success: true });
+}
+
+/** DELETE /api/auth?scope=admin — signs out of a scope. */
+export async function DELETE(req: Request) {
+  await logout(parseScope(new URL(req.url).searchParams.get('scope')));
+  return Response.json({ success: true });
+}
